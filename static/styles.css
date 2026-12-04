@@ -542,11 +542,336 @@ body {
   position: absolute;
   top: 12px;
   left: 12px;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.88);
   border: 1px solid var(--primary);
   color: #fff;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  z-index: 3;
+}
+
+/* Sequential B.E.F.A.S.T. Experience */
+.mt-8 { margin-top: 8px; }
+
+.pill-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.btn-lg {
+  padding: 12px 22px;
+  font-size: 0.96rem;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.intro-card {
+  padding: 24px;
+}
+
+.intro-header h2 {
+  font-size: 1.35rem;
+  margin-top: 8px;
+}
+
+.sequence-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+}
+
+.seq-mini-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.seq-letter {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.22);
+  border: 1px solid var(--primary);
+  color: #bfdbfe;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.seq-mini-card h4 {
+  font-size: 0.92rem;
+  margin-bottom: 4px;
+}
+
+.seq-mini-card p {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.setup-bar {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.setup-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+}
+
+.setup-item label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.intro-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.live-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.guide-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 2px dashed rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+}
+
+/* Gaze Tracking Bar */
+.gaze-track-wrap {
+  background: #020617;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.gaze-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.gaze-labels span.active-target {
+  color: #38bdf8;
+}
+
+.gaze-rail {
+  position: relative;
+  height: 22px;
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+
+.gaze-dot {
+  position: absolute;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 16px #38bdf8;
+  transition: left 0.45s ease-in-out;
+}
+
+.gaze-dot.pos-left { left: 4%; }
+.gaze-dot.pos-center { left: calc(50% - 9px); }
+.gaze-dot.pos-right { left: calc(96% - 18px); }
+
+/* Speech Waveform Stage */
+.speech-stage {
+  background: #020617;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+#speechWaveCanvas {
+  width: 100%;
+  height: 92px;
+  display: block;
+  margin-top: 10px;
+  background: #0b1120;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.transcript-live-box {
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.transcript-text {
+  margin-top: 4px;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #38bdf8);
+  transition: width 0.25s linear;
+}
+
+.stage-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.symptom-prompt label {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.radio-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.step-bullets {
+  padding-left: 20px;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+.onset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.onset-grid .full-span {
+  grid-column: 1 / -1;
+}
+
+.step-pill.completed-neutral {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+}
+
+/* Final Step T Scorecard */
+.scorecard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 12px;
+}
+
+.score-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.score-card.flagged {
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.score-card.passed {
+  border-color: var(--success);
+  background: rgba(34, 197, 94, 0.06);
+}
+
+.score-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.status-tag.flag { background: var(--danger); color: #fff; }
+.status-tag.ok { background: var(--success); color: #052e16; }
+.status-tag.skip { background: var(--surface-2); color: var(--muted); }
+
+.score-metrics-list {
+  font-size: 0.78rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.snapshots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.snapshot-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.snapshot-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+
+.snapshot-card figcaption {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
