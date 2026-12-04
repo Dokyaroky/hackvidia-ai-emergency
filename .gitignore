@@ -1,0 +1,15 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Auto-downloaded MediaPipe model binaries
+models/*.task
+
+# IDE / OS files
+.vscode/
+.DS_Store
+Thumbs.db
+.env
