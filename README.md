@@ -25,6 +25,21 @@ uvicorn main:app --reload --port 8000
 
 Buka browser di **http://127.0.0.1:8000** untuk demonstrasi interaktif (siap direkam untuk video Hackvidia ≤ 5 menit).
 
+## Menjalankan dengan Docker
+
+```bash
+docker compose up --build
+```
+
+Atau tanpa Docker Compose:
+
+```bash
+docker build -t hackvidia-ai-emergency .
+docker run -p 8000:8000 hackvidia-ai-emergency
+```
+
+Model MediaPipe otomatis diunduh saat proses `docker build` sehingga container siap digunakan secara instan.
+
 ## Menjalankan Pengujian Otomatis
 
 ```powershell
