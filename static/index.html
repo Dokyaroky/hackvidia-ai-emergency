@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hackvidia 11.0 — AI B.E.F.A.S.T. & Emergency Response</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>AI Emergency Response Prototype</h1>
+        <p class="subtitle">Hackvidia Arkavidia 11.0 · Detect → Connect → Assist</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="tel:119" class="btn btn-outline">PSC 119</a>
+      <button id="globalSosBtn" class="btn btn-sos">🚨 SOS DARURAT</button>
+    </div>
+  </header>
+
+  <div class="disclaimer-banner">
+    <strong>Clinical Safety Notice:</strong> Sistem AI ini adalah alat bantu <em>skrining awal B.E.F.A.S.T.</em> dan
+    <em>pemantauan risiko</em>, <strong>BUKAN alat diagnosis medis</strong>. Hasil normal tidak menyingkirkan
+    kemungkinan stroke. Tombol SOS selalu tersedia kapan saja.
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="befast">1. Guided AI B.E.F.A.S.T. Screening</button>
+    <button class="tab" data-tab="wearable">2. Smartwatch Anomaly Detection</button>
+    <button class="tab" data-tab="sos">3. Hybrid SOS & Responder Dispatch</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: GUIDED B.E.F.A.S.T. -->
+    <section id="tab-befast" class="tab-panel active">
+      <!-- B-E-F-A-S-T Stepper -->
+      <div class="stepper" id="befastStepper">
+        <button class="step-pill active" data-step="B"><strong>B</strong><span>Balance</span></button>
+        <button class="step-pill" data-step="E"><strong>E</strong><span>Eyes</span></button>
+        <button class="step-pill" data-step="F"><strong>F</strong><span>Face (AI)</span></button>
+        <button class="step-pill" data-step="A"><strong>A</strong><span>Arms (AI)</span></button>
+        <button class="step-pill" data-step="S"><strong>S</strong><span>Speech</span></button>
+        <button class="step-pill" data-step="T"><strong>T</strong><span>Time & Hasil</span></button>
+      </div>
+
+      <div class="grid-2 mt-12">
+        <!-- LEFT: CAMERA & LIVE MEDIAPIPE OVERLAY -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Kamera & Overlay MediaPipe</h2>
+              <p class="muted" id="cameraInstruction">Aktifkan kamera untuk pemeriksaan F (Wajah) dan A (Lengan).</p>
+            </div>
+            <div class="controls-row">
+              <select id="befastMode" class="select">
+                <option value="both" selected>Face + Arms</option>
+                <option value="face">Face Only (F)</option>
+                <option value="arms">Arms Only (A)</option>
+              </select>
+              <button id="startCamBtn" class="btn btn-primary">Mulai Kamera</button>
+              <button id="stopCamBtn" class="btn btn-secondary" disabled>Stop</button>
+            </div>
+          </div>
+
+          <div class="camera-stage">
+            <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
+            <canvas id="captureCanvas" class="hidden"></canvas>
+            <img id="annotatedPreview" alt="MediaPipe Annotated Preview" class="preview-img" />
+            <div id="cameraOverlayBadge" class="camera-overlay-badge hidden"></div>
+            <div id="cameraPlaceholder" class="placeholder">
+              <p>Klik <strong>Mulai Kamera</strong> untuk live MediaPipe Face & Pose Landmarker,</p>
+              <p>atau unggah foto uji untuk analisis cepat.</p>
+              <label class="btn btn-outline upload-label">
+                Unggah Foto Uji
+                <input type="file" id="imageUpload" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="controls-row mt-12">
+            <button id="analyzeOnceBtn" class="btn btn-primary" disabled>Analisis Frame</button>
+            <button id="runTimedTestBtn" class="btn btn-outline" disabled>Uji Tahan 5 Detik (F/A)</button>
+            <label class="toggle-label">
+              <input type="checkbox" id="liveLoopToggle" />
+              <span>Live (~2 FPS)</span>
+            </label>
+            <span id="lightingBadge" class="badge">Pencahayaan: —</span>
+          </div>
+        </div>
+
+        <!-- RIGHT: GUIDED STEP CARD + LIVE METRICS -->
+        <div class="card">
+          <!-- Guided Step Panels -->
+          <div id="stepPanel-B" class="step-panel active">
+            <h2>B — Balance (Keseimbangan)</h2>
+            <p class="muted">Apakah korban tiba-tiba kehilangan keseimbangan, pusing hebat, atau kesulitan berjalan/berdiri?</p>
+            <div class="choice-row mt-12">
+              <button class="btn btn-secondary choice-btn" data-sym="balance" data-val="false">Tidak Ada Gejala</button>
+              <button class="btn btn-sos choice-btn" data-sym="balance" data-val="true">Ya, Ada Gangguan Keseimbangan</button>
+            </div>
+          </div>
+
+          <div id="stepPanel-E" class="step-panel">
+            <h2>E — Eyes (Penglihatan)</h2>
+            <p class="muted">Apakah korban mengalami penglihatan kabur mendadak, penglihatan ganda, atau hilang penglihatan pada satu/kedua mata?</p>
+            <div class="choice-row mt-12">
+              <button class="btn btn-secondary choice-btn" data-sym="eyes" data-val="false">Penglihatan Normal</button>
+              <button class="btn btn-sos choice-btn" data-sym="eyes" data-val="true">Ya, Ada Gangguan Penglihatan</button>
+            </div>
+          </div>
+
+          <div id="stepPanel-F" class="step-panel">
+            <h2>F — Face (Asimetri Wajah · AI Computer Vision)</h2>
+            <p class="muted">
+              Minta korban <strong>tersenyum lebar</strong> menghadap kamera. MediaPipe FaceLandmarker mengukur asimetri sudut mulut & mata (dengan kompensasi kemiringan kepala).
+            </p>
+            <div class="controls-row mt-12">
+              <button id="startFaceCheckBtn" class="btn btn-primary">Jalankan Pemeriksaan Wajah (AI)</button>
+              <button class="btn btn-outline next-step-btn" data-next="A">Lanjut ke Arms (A) →</button>
+            </div>
+          </div>
+
+          <div id="stepPanel-A" class="step-panel">
+            <h2>A — Arms (Kelemahan Lengan · AI Pose Estimation)</h2>
+            <p class="muted">
+              Minta korban <strong>mengangkat kedua lengan lurus ke depan</strong> setinggi bahu dan tahan selama 5 detik. MediaPipe PoseLandmarker mendeteksi jika salah satu lengan turun (<em>arm drift</em>).
+            </p>
+            <div class="controls-row mt-12">
+              <button id="startArmCheckBtn" class="btn btn-primary">Mulai Uji Tahan Lengan 5 Detik (AI)</button>
+              <button class="btn btn-outline next-step-btn" data-next="S">Lanjut ke Speech (S) →</button>
+            </div>
+          </div>
+
+          <div id="stepPanel-S" class="step-panel">
+            <h2>S — Speech (Kemampuan Bicara)</h2>
+            <p class="muted">Minta korban mengulangi kalimat sederhana berikut dengan suara jelas:</p>
+            <blockquote class="speech-quote">"Hari ini cuaca cerah di Bandung dan saya siap dibantu."</blockquote>
+            <div class="choice-row mt-12">
+              <button class="btn btn-secondary choice-btn" data-sym="speech" data-val="false">Bicara Jelas & Normal</button>
+              <button class="btn btn-sos choice-btn" data-sym="speech" data-val="true">Bicara Pelo / Sulit Dimengerti</button>
+            </div>
+          </div>
+
+          <div id="stepPanel-T" class="step-panel">
+            <h2>T — Time (Ringkasan & Tindakan Segera)</h2>
+            <p class="muted">Jika terdapat salah satu tanda B.E.F.A.S.T., waktu sangat berharga. Segera aktifkan SOS atau hubungi PSC 119.</p>
+            <div class="controls-row mt-12">
+              <button id="befastSosBtn" class="btn btn-sos">🚨 Aktifkan SOS Sekarang</button>
+              <button id="resetBefastBtn" class="btn btn-outline">Ulangi Pemeriksaan</button>
+            </div>
+          </div>
+
+          <!-- Hidden sync checkboxes for manual symptoms -->
+          <input type="checkbox" id="symBalance" hidden />
+          <input type="checkbox" id="symEyes" hidden />
+          <input type="checkbox" id="symSpeech" hidden />
+
+          <hr class="divider" />
+
+          <!-- Live Decision Box -->
+          <div id="befastDecisionBox" class="decision-box neutral">
+            <h3>Status Skrining B.E.F.A.S.T.</h3>
+            <p>Ikuti langkah B → E → F → A → S → T di atas atau langsung jalankan pemeriksaan kamera AI.</p>
+          </div>
+
+          <!-- Live AI Metrics -->
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-label">F — Facial Asymmetry</div>
+              <div id="faceStatus" class="metric-value">—</div>
+              <div id="faceDetail" class="metric-sub">Mouth / Eye symmetry (head-roll compensated)</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">A — Arm Elevation Drift</div>
+              <div id="armStatus" class="metric-value">—</div>
+              <div id="armDetail" class="metric-sub">Normalized wrist height difference</div>
+            </div>
+          </div>
+
+          <div class="guidance-box">
+            <h4>Panduan Keselamatan & Pertolongan Pertama</h4>
+            <ul id="befastFirstAid">
+              <li>Catat waktu awal munculnya gejala (Time).</li>
+              <li>Jangan menunggu pemeriksaan AI selesai jika gejala stroke terlihat jelas — segera tekan SOS.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WEARABLE ANOMALY -->
+    <section id="tab-wearable" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Personalized Wearable Anomaly Detection</h2>
+            <p class="muted">Scikit-learn IsolationForest + Context-Aware False-Alarm Filter (Data Sintetis untuk Demo)</p>
+          </div>
+          <div class="controls-row">
+            <select id="scenarioSelect" class="select">
+              <option value="resting_tachycardia" selected>Lonjakan HR Saat Istirahat (Anomali)</option>
+              <option value="hypoxemia_drop">Penurunan SpO₂ &lt;90% (Anomali)</option>
+              <option value="exercise_false_alarm_test">Uji Anti-False-Alarm: Berlari / Olahraga</option>
+              <option value="sensor_artifact_test">Uji Gangguan Sensor (Motion Artifact)</option>
+              <option value="normal_baseline">Baseline Harian Normal</option>
+            </select>
+            <button id="runScenarioBtn" class="btn btn-primary">Jalankan Simulasi AI</button>
+          </div>
+        </div>
+
+        <div id="wearableEscalationBox" class="decision-box neutral mt-12">
+          <h3>Pilih Skenario & Jalankan Simulasi</h3>
+          <p>Sistem akan menampilkan grafik HR, SpO₂, aktivitas, status anomali, serta metrik evaluasi model.</p>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="wearableChart" width="1080" height="300"></canvas>
+        </div>
+        <div class="chart-legend">
+          <span><i class="dot dot-hr"></i> Heart Rate (bpm)</span>
+          <span><i class="dot dot-spo2"></i> SpO₂ (%)</span>
+          <span><i class="dot dot-act"></i> Activity (steps/min)</span>
+          <span><i class="dot dot-alert"></i> AI Anomaly Alert</span>
+          <span><i class="dot dot-ex"></i> Exercise Suppressed (Normal)</span>
+          <span><i class="dot dot-noise"></i> Poor Signal Filtered</span>
+        </div>
+
+        <div class="metrics-grid-4 mt-16">
+          <div class="metric-card">
+            <div class="metric-label">Sensitivity (Recall)</div>
+            <div id="mRecall" class="metric-value">—</div>
+            <div class="metric-sub">Deteksi anomali positif</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Specificity</div>
+            <div id="mSpec" class="metric-value">—</div>
+            <div class="metric-sub">Ketepatan kondisi normal</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">False Positive Rate</div>
+            <div id="mFpr" class="metric-value">—</div>
+            <div class="metric-sub">Tingkat alarm palsu</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">F1-Score</div>
+            <div id="mF1" class="metric-value">—</div>
+            <div class="metric-sub">Keseimbangan Precision & Recall</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HYBRID SOS -->
+    <section id="tab-sos" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Simulasi Hybrid Emergency Alert (Radius 1 km)</h2>
+          <p class="muted">
+            Primary: Internet + GPS + FCM Push · Fallback: SMS Kontak Darurat + BLE Beacon (Eksperimental) · Parallel: PSC 119.
+          </p>
+          <div class="form-group">
+            <label for="sosLocation">Lokasi Pilot</label>
+            <input id="sosLocation" class="input" value="Kawasan Kampus Pilot (Bandung)" />
+          </div>
+          <div class="form-group">
+            <label for="sosNotes">Ringkasan Kondisi / Catatan</label>
+            <input id="sosNotes" class="input" value="Indikasi B.E.F.A.S.T. terdeteksi saat pemeriksaan awal." />
+          </div>
+          <button id="triggerSosTabBtn" class="btn btn-sos full-width">🚨 Kirim Hybrid Emergency SOS</button>
+
+          <div id="sosTimelineBox" class="guidance-box mt-16 hidden">
+            <h4>Emergency Timeline Report</h4>
+            <ul id="sosTimelineList"></ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Responder Terverifikasi Terdekat (&lt; 1 km)</h2>
+          <div id="sosStatusSummary" class="decision-box neutral">
+            <h3>Siaga</h3>
+            <p>Belum ada event SOS aktif. Tekan tombol SOS untuk melihat simulasi dispatch responder.</p>
+          </div>
+          <div id="respondersList" class="responders-list mt-12"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
