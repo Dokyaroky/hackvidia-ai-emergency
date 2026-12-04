@@ -1,4 +1,6 @@
-// Tab navigation
+// =========================================================================
+// TAB NAVIGATION
+// =========================================================================
 const tabs = document.querySelectorAll(".tab");
 const panels = document.querySelectorAll(".tab-panel");
 
@@ -9,329 +11,810 @@ function switchTab(tabId) {
 
 tabs.forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
 
-// --- GUIDED B.E.F.A.S.T. STEPPER ---
-const stepPills = document.querySelectorAll(".step-pill");
-const stepPanels = document.querySelectorAll(".step-panel");
-const cameraInstruction = document.getElementById("cameraInstruction");
-const cameraOverlayBadge = document.getElementById("cameraOverlayBadge");
-const befastModeEl = document.getElementById("befastMode");
+// =========================================================================
+// TAB 1: FULL SEQUENTIAL AI B.E.F.A.S.T. SCREENING (B -> E -> F -> A -> S -> T)
+// =========================================================================
+const seqIntroView = document.getElementById("seqIntroView");
+const seqRunnerView = document.getElementById("seqRunnerView");
+const seqResultView = document.getElementById("seqResultView");
+const seqStepperPills = document.querySelectorAll("#seqStepper .step-pill");
 
-let currentStep = "B";
-const befastState = {
-  B: null,
-  E: null,
-  F: null,
-  A: null,
-  S: null,
+const seqVideo = document.getElementById("seqVideo");
+const seqCaptureCanvas = document.getElementById("seqCaptureCanvas");
+const liveCameraStage = document.getElementById("liveCameraStage");
+const noCamNotice = document.getElementById("noCamNotice");
+const gazeTrackWrap = document.getElementById("gazeTrackWrap");
+const gazeDot = document.getElementById("gazeDot");
+const speechAudioStage = document.getElementById("speechAudioStage");
+const speechWaveCanvas = document.getElementById("speechWaveCanvas");
+const stageStatusPill = document.getElementById("stageStatusPill");
+const stepProgressFill = document.getElementById("stepProgressFill");
+const captureCounterText = document.getElementById("captureCounterText");
+const stepProcessingBox = document.getElementById("stepProcessingBox");
+const stepProcessingMsg = document.getElementById("stepProcessingMsg");
+
+let sessionState = {
+  sessionId: null,
+  language: "id",
+  armDurationSec: 8,
+  referencePhrase: "",
+  activeStep: null,
+  completedSteps: new Set(),
+  finalReport: null,
 };
 
-function goToStep(stepKey) {
-  currentStep = stepKey;
-  stepPills.forEach((p) => p.classList.toggle("active", p.dataset.step === stepKey));
-  stepPanels.forEach((p) => p.classList.toggle("active", p.id === `stepPanel-${stepKey}`));
+let videoStream = null;
+let audioStream = null;
+let isStepRunning = false;
 
-  if (stepKey === "F") {
-    befastModeEl.value = "face";
-    cameraInstruction.textContent = "Step F: Arahkan kamera ke wajah, lalu minta korban tersenyum lebar.";
-  } else if (stepKey === "A") {
-    befastModeEl.value = "arms";
-    cameraInstruction.textContent = "Step A: Mundur sedikit agar bahu & lengan terlihat, lalu angkat kedua lengan 5 detik.";
-  } else {
-    befastModeEl.value = "both";
-    cameraInstruction.textContent = "Aktifkan kamera untuk pemeriksaan F (Wajah) dan A (Lengan).";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function updateStepperUI(activeKey) {
+  seqStepperPills.forEach((pill) => {
+    const key = pill.dataset.step;
+    pill.classList.remove("active", "completed-neutral", "done-ok", "done-alert");
+    if (key === activeKey) {
+      pill.classList.add("active");
+    } else if (sessionState.completedSteps.has(key)) {
+      pill.classList.add("completed-neutral");
+    }
+  });
+}
+
+function showRunnerStep(stepKey) {
+  sessionState.activeStep = stepKey;
+  document.querySelectorAll(".runner-panel").forEach((el) => el.classList.add("hidden"));
+  const target = document.getElementById(`runnerStep-${stepKey}`);
+  if (target) target.classList.remove("hidden");
+
+  updateStepperUI(stepKey === "ONSET" ? "T" : stepKey);
+  stepProgressFill.style.width = "0%";
+  stageStatusPill.classList.add("hidden");
+  stepProcessingBox.classList.add("hidden");
+
+  // Configure sensor stage per step
+  const isSpeech = stepKey === "S";
+  const isEyes = stepKey === "E";
+  const isOnset = stepKey === "ONSET";
+
+  gazeTrackWrap.classList.toggle("hidden", !isEyes);
+  liveCameraStage.classList.toggle("hidden", isSpeech || isOnset);
+  speechAudioStage.classList.toggle("hidden", !isSpeech);
+
+  const titles = {
+    B: ["Step B · Kamera Postur & Keseimbangan", "Duduk tegak atau berdiri menghadap kamera selama 5 detik."],
+    E: ["Step E · Pelacakan Lirikan Mata (Iris)", "Tahan kepala diam, ikuti titik biru: Kiri → Tengah → Kanan."],
+    F: ["Step F · Kamera Simetri Wajah (2 Fase)", "Fase 1: Netral (2 dtk) → Fase 2: Tersenyum Lebar (3 dtk)."],
+    A: ["Step A · Kamera Pronator Drift Lengan", `Angkat kedua lengan lurus setinggi bahu dan tahan ${sessionState.armDurationSec} detik.`],
+    S: ["Step S · Rekaman Suara & Analisis DSP", "Bacakan kalimat standar di bawah dengan suara jelas."],
+    ONSET: ["Step T · Konfirmasi Waktu Awal Gejala", "Pilih perkiraan waktu gejala muncul untuk menghitung Golden Window."],
+  };
+
+  if (titles[stepKey]) {
+    document.getElementById("stageTitle").textContent = titles[stepKey][0];
+    document.getElementById("stageSubtitle").textContent = titles[stepKey][1];
+  }
+  captureCounterText.textContent = "Tekan tombol Mulai pada panel kanan untuk merekam langkah ini.";
+}
+
+function captureVideoFrameBase64() {
+  if (!videoStream || seqVideo.videoWidth === 0) return null;
+  // Scale down to max 480px wide for snappy multi-frame transmission while preserving MediaPipe accuracy
+  const targetW = Math.min(480, seqVideo.videoWidth);
+  const scale = targetW / seqVideo.videoWidth;
+  seqCaptureCanvas.width = targetW;
+  seqCaptureCanvas.height = Math.round(seqVideo.videoHeight * scale);
+
+  const ctx = seqCaptureCanvas.getContext("2d");
+  // Mirror horizontally to match preview
+  ctx.save();
+  ctx.scale(-1, 1);
+  ctx.drawImage(seqVideo, -seqCaptureCanvas.width, 0, seqCaptureCanvas.width, seqCaptureCanvas.height);
+  ctx.restore();
+  return seqCaptureCanvas.toDataURL("image/jpeg", 0.72);
+}
+
+async function initMediaDevices() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: "user" },
+      audio: false,
+    });
+    seqVideo.srcObject = videoStream;
+    await seqVideo.play();
+    seqVideo.classList.remove("hidden");
+    noCamNotice.classList.add("hidden");
+  } catch (err) {
+    console.warn("Camera unavailable:", err);
+    videoStream = null;
+    seqVideo.classList.add("hidden");
+    noCamNotice.classList.remove("hidden");
   }
 }
 
-function markStep(stepKey, isAlert) {
-  befastState[stepKey] = isAlert;
-  const pill = document.querySelector(`.step-pill[data-step="${stepKey}"]`);
-  if (!pill) return;
-  pill.classList.remove("done-ok", "done-alert");
-  pill.classList.add(isAlert ? "done-alert" : "done-ok");
-  updateCombinedDecisionBox();
+function stopMediaDevices() {
+  if (videoStream) {
+    videoStream.getTracks().forEach((t) => t.stop());
+    videoStream = null;
+  }
+  if (audioStream) {
+    audioStream.getTracks().forEach((t) => t.stop());
+    audioStream = null;
+  }
 }
 
-stepPills.forEach((p) => p.addEventListener("click", () => goToStep(p.dataset.step)));
+function setProcessing(active, msg = "") {
+  stepProcessingBox.classList.toggle("hidden", !active);
+  if (msg) stepProcessingMsg.textContent = msg;
+}
 
-document.querySelectorAll(".next-step-btn").forEach((btn) => {
-  btn.addEventListener("click", () => goToStep(btn.dataset.next));
+// Start full sequential session
+document.getElementById("startSequenceBtn").addEventListener("click", async () => {
+  const language = document.getElementById("seqLanguage").value;
+  const armDurationSec = parseInt(document.getElementById("seqArmDuration").value, 10);
+
+  const res = await fetch("/api/befast/session/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ language, arm_duration_sec: armDurationSec }),
+  });
+  const data = await res.json();
+
+  sessionState = {
+    sessionId: data.session_id,
+    language: data.language,
+    armDurationSec: data.arm_duration_sec,
+    referencePhrase: data.speech_reference_phrase,
+    activeStep: "B",
+    completedSteps: new Set(),
+    finalReport: null,
+  };
+
+  document.getElementById("sessionIdBadge").textContent = `Session: ${data.session_id}`;
+  document.getElementById("armDurLabel").textContent = String(armDurationSec);
+  document.getElementById("armDurBtnLabel").textContent = String(armDurationSec);
+  document.getElementById("speechReferenceText").textContent = `"${data.speech_reference_phrase}"`;
+
+  seqIntroView.classList.add("hidden");
+  seqResultView.classList.add("hidden");
+  seqRunnerView.classList.remove("hidden");
+
+  await initMediaDevices();
+  showRunnerStep("B");
 });
 
-document.querySelectorAll(".choice-btn").forEach((btn) => {
+// Abort back to intro
+document.getElementById("abortToIntroBtn").addEventListener("click", () => {
+  stopMediaDevices();
+  seqRunnerView.classList.add("hidden");
+  seqResultView.classList.add("hidden");
+  seqIntroView.classList.remove("hidden");
+  seqStepperPills.forEach((p) => p.classList.remove("active", "completed-neutral", "done-ok", "done-alert"));
+});
+
+// Skip buttons
+document.querySelectorAll(".skip-step-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    const sym = btn.dataset.sym;
-    const isAlert = btn.dataset.val === "true";
-    if (sym === "balance") {
-      document.getElementById("symBalance").checked = isAlert;
-      markStep("B", isAlert);
-      goToStep("E");
-    } else if (sym === "eyes") {
-      document.getElementById("symEyes").checked = isAlert;
-      markStep("E", isAlert);
-      goToStep("F");
-    } else if (sym === "speech") {
-      document.getElementById("symSpeech").checked = isAlert;
-      markStep("S", isAlert);
-      goToStep("T");
+    if (isStepRunning) return;
+    const order = { B: "E", E: "F", F: "A", A: "S", S: "ONSET" };
+    const next = order[btn.dataset.skip];
+    if (next) showRunnerStep(next);
+  });
+});
+
+// --- STEP B: BALANCE (5s) ---
+document.getElementById("runStepBBtn").addEventListener("click", async () => {
+  if (isStepRunning) return;
+  isStepRunning = true;
+  const btn = document.getElementById("runStepBBtn");
+  btn.disabled = true;
+
+  try {
+    const frames = [];
+    const totalFrames = 10;
+    const intervalMs = 500;
+    stageStatusPill.classList.remove("hidden");
+
+    for (let i = 0; i < totalFrames; i++) {
+      const rem = Math.ceil(((totalFrames - i) * intervalMs) / 1000);
+      stageStatusPill.textContent = `B · Tahan postur tegak... ${rem} dtk`;
+      captureCounterText.textContent = `Merekam postur (${i + 1}/${totalFrames} frame)...`;
+      stepProgressFill.style.width = `${((i + 1) / totalFrames) * 100}%`;
+      const f = captureVideoFrameBase64();
+      if (f) frames.push(f);
+      await sleep(intervalMs);
+    }
+
+    const dizziness = document.querySelector('input[name="bDizziness"]:checked')?.value === "true";
+    setProcessing(true, "Menganalisis goyangan postur (sway) & kemiringan bahu via MediaPipe Pose...");
+    await fetch(`/api/befast/session/${sessionState.sessionId}/step/balance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frames_base64: frames, dizziness_reported: dizziness }),
+    });
+
+    sessionState.completedSteps.add("B");
+    showRunnerStep("E");
+  } finally {
+    setProcessing(false);
+    btn.disabled = false;
+    isStepRunning = false;
+  }
+});
+
+// --- STEP E: EYES (6s Left -> Center -> Right) ---
+document.getElementById("runStepEBtn").addEventListener("click", async () => {
+  if (isStepRunning) return;
+  isStepRunning = true;
+  const btn = document.getElementById("runStepEBtn");
+  btn.disabled = true;
+
+  const lbls = {
+    left: document.getElementById("gazeLblLeft"),
+    center: document.getElementById("gazeLblCenter"),
+    right: document.getElementById("gazeLblRight"),
+  };
+
+  try {
+    const phases = [
+      { target: "left", label: "Lirik ke KIRI (kepala diam)...", count: 4 },
+      { target: "center", label: "Lihat ke TENGAH...", count: 4 },
+      { target: "right", label: "Lirik ke KANAN (kepala diam)...", count: 4 },
+    ];
+
+    const taggedFrames = [];
+    const totalSteps = 12;
+    let done = 0;
+    stageStatusPill.classList.remove("hidden");
+
+    for (const ph of phases) {
+      gazeDot.className = `gaze-dot pos-${ph.target}`;
+      Object.entries(lbls).forEach(([k, el]) => el.classList.toggle("active-target", k === ph.target));
+      stageStatusPill.textContent = `E · ${ph.label}`;
+      // Brief 350ms reaction time for eyes to saccade to the new dot
+      await sleep(350);
+
+      for (let i = 0; i < ph.count; i++) {
+        done++;
+        captureCounterText.textContent = `Melacak iris posisi ${ph.target.toUpperCase()} (${done}/${totalSteps})...`;
+        stepProgressFill.style.width = `${(done / totalSteps) * 100}%`;
+        const f = captureVideoFrameBase64();
+        if (f) taggedFrames.push({ target: ph.target, image_base64: f });
+        await sleep(420);
+      }
+    }
+
+    const visionSym = document.querySelector('input[name="eVision"]:checked')?.value === "true";
+    setProcessing(true, "Menganalisis keselarasan iris (conjugate gaze) & ptosis kelopak mata...");
+    await fetch(`/api/befast/session/${sessionState.sessionId}/step/eyes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frames: taggedFrames, vision_symptom_reported: visionSym }),
+    });
+
+    sessionState.completedSteps.add("E");
+    showRunnerStep("F");
+  } finally {
+    setProcessing(false);
+    btn.disabled = false;
+    isStepRunning = false;
+  }
+});
+
+// --- STEP F: FACE (2s Neutral -> 3s Big Smile) ---
+document.getElementById("runStepFBtn").addEventListener("click", async () => {
+  if (isStepRunning) return;
+  isStepRunning = true;
+  const btn = document.getElementById("runStepFBtn");
+  btn.disabled = true;
+
+  try {
+    const neutralFrames = [];
+    const smileFrames = [];
+    stageStatusPill.classList.remove("hidden");
+
+    // Phase 1: Neutral (4 frames over 2s)
+    for (let i = 0; i < 4; i++) {
+      stageStatusPill.textContent = `F · Fase 1/2: Wajah NETRAL & rileks (${2 - Math.floor(i / 2)} dtk)`;
+      captureCounterText.textContent = `Merekam baseline wajah netral (${i + 1}/4)...`;
+      stepProgressFill.style.width = `${((i + 1) / 10) * 100}%`;
+      const f = captureVideoFrameBase64();
+      if (f) neutralFrames.push(f);
+      await sleep(500);
+    }
+
+    // Phase 2: Big Smile (6 frames over 3s)
+    for (let i = 0; i < 6; i++) {
+      stageStatusPill.textContent = `F · Fase 2/2: TERSENYUM LEBAR sekarang! (${3 - Math.floor(i / 2)} dtk)`;
+      captureCounterText.textContent = `Merekam simetri senyum (${i + 1}/6)...`;
+      stepProgressFill.style.width = `${((4 + i + 1) / 10) * 100}%`;
+      const f = captureVideoFrameBase64();
+      if (f) smileFrames.push(f);
+      await sleep(500);
+    }
+
+    setProcessing(true, "Menghitung delta Netral → Senyum & 52 Neural Face Blendshapes...");
+    await fetch(`/api/befast/session/${sessionState.sessionId}/step/face`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        neutral_frames_base64: neutralFrames,
+        smile_frames_base64: smileFrames,
+      }),
+    });
+
+    sessionState.completedSteps.add("F");
+    showRunnerStep("A");
+  } finally {
+    setProcessing(false);
+    btn.disabled = false;
+    isStepRunning = false;
+  }
+});
+
+// --- STEP A: ARMS (Pronator Drift Hold) ---
+document.getElementById("runStepABtn").addEventListener("click", async () => {
+  if (isStepRunning) return;
+  isStepRunning = true;
+  const btn = document.getElementById("runStepABtn");
+  btn.disabled = true;
+
+  try {
+    stageStatusPill.classList.remove("hidden");
+    // 2-second prep countdown so user can raise both arms
+    for (let p = 2; p >= 1; p--) {
+      stageStatusPill.textContent = `Bersiap... Angkat kedua lengan lurus ke depan (${p})`;
+      captureCounterText.textContent = "Angkat kedua lengan setinggi bahu...";
+      await sleep(900);
+    }
+
+    const durationSec = sessionState.armDurationSec;
+    const intervalMs = 500;
+    const totalFrames = Math.round((durationSec * 1000) / intervalMs);
+    const timedFrames = [];
+    const tStart = performance.now();
+
+    for (let i = 0; i < totalFrames; i++) {
+      const elapsedSec = (performance.now() - tStart) / 1000;
+      const rem = Math.max(1, Math.ceil(durationSec - elapsedSec));
+      stageStatusPill.textContent = `A · Tahan kedua lengan stabil... ${rem} dtk`;
+      captureCounterText.textContent = `Memantau Pronator Drift (${i + 1}/${totalFrames} sampel)...`;
+      stepProgressFill.style.width = `${((i + 1) / totalFrames) * 100}%`;
+
+      const f = captureVideoFrameBase64();
+      if (f) timedFrames.push({ t_sec: Number(elapsedSec.toFixed(2)), image_base64: f });
+      await sleep(intervalMs);
+    }
+
+    setProcessing(true, "Menghitung regresi tren penurunan lengan (Pronator Drift)...");
+    await fetch(`/api/befast/session/${sessionState.sessionId}/step/arms`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frames: timedFrames }),
+    });
+
+    sessionState.completedSteps.add("A");
+    showRunnerStep("S");
+  } finally {
+    setProcessing(false);
+    btn.disabled = false;
+    isStepRunning = false;
+  }
+});
+
+// --- STEP S: SPEECH (6s WAV Recording + Live Waveform + Web Speech API) ---
+function encodeMonoWavBase64(float32Chunks, inputSampleRate, targetSampleRate = 16000) {
+  let totalLen = 0;
+  for (const c of float32Chunks) totalLen += c.length;
+  const merged = new Float32Array(totalLen);
+  let offset = 0;
+  for (const c of float32Chunks) {
+    merged.set(c, offset);
+    offset += c.length;
+  }
+
+  // Downsample to 16 kHz mono
+  const ratio = inputSampleRate / targetSampleRate;
+  const newLen = Math.max(1, Math.floor(merged.length / ratio));
+  const pcm16 = new Int16Array(newLen);
+  for (let i = 0; i < newLen; i++) {
+    const idx = Math.min(merged.length - 1, Math.floor(i * ratio));
+    const s = Math.max(-1, Math.min(1, merged[idx]));
+    pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+
+  const buffer = new ArrayBuffer(44 + pcm16.length * 2);
+  const view = new DataView(buffer);
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + pcm16.length * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // Mono
+  view.setUint32(24, targetSampleRate, true);
+  view.setUint32(28, targetSampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, pcm16.length * 2, true);
+
+  let pos = 44;
+  for (let i = 0; i < pcm16.length; i++, pos += 2) {
+    view.setInt16(pos, pcm16[i], true);
+  }
+
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return "data:audio/wav;base64," + btoa(binary);
+}
+
+function drawWaveform(floatSamples) {
+  const ctx = speechWaveCanvas.getContext("2d");
+  const W = speechWaveCanvas.width;
+  const H = speechWaveCanvas.height;
+  ctx.fillStyle = "#0b1120";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const step = Math.max(1, Math.floor(floatSamples.length / W));
+  for (let x = 0; x < W; x++) {
+    const val = floatSamples[x * step] || 0;
+    const y = H / 2 + val * (H * 0.45);
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+async function submitSpeechAndProceed(wavBase64, transcript) {
+  const compVal = document.querySelector('input[name="sCompanion"]:checked')?.value;
+  let companionSlurred = null;
+  if (compVal === "true") companionSlurred = true;
+  else if (compVal === "false") companionSlurred = false;
+
+  setProcessing(true, "Menganalisis akustik WAV (laju suku kata, jeda, modulasi) & kecocokan kalimat...");
+  await fetch(`/api/befast/session/${sessionState.sessionId}/step/speech`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      wav_base64: wavBase64,
+      transcript: transcript || null,
+      companion_slurred: companionSlurred,
+    }),
+  });
+  sessionState.completedSteps.add("S");
+  showRunnerStep("ONSET");
+}
+
+document.getElementById("runStepSBtn").addEventListener("click", async () => {
+  if (isStepRunning) return;
+  isStepRunning = true;
+  const btn = document.getElementById("runStepSBtn");
+  btn.disabled = true;
+
+  let recognition = null;
+  let capturedTranscript = "";
+  let audioCtx = null;
+  let processor = null;
+  let source = null;
+
+  try {
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    source = audioCtx.createMediaStreamSource(audioStream);
+    processor = audioCtx.createScriptProcessor(4096, 1, 1);
+
+    const chunks = [];
+    processor.onaudioprocess = (e) => {
+      const ch = e.inputBuffer.getChannelData(0);
+      const copy = new Float32Array(ch.length);
+      copy.set(ch);
+      chunks.push(copy);
+      drawWaveform(copy);
+    };
+    source.connect(processor);
+    processor.connect(audioCtx.destination);
+
+    // Optional live Web Speech API transcript
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const liveEl = document.getElementById("liveTranscriptText");
+    liveEl.textContent = "🎙 Merekam... silakan bacakan kalimat di atas.";
+
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = sessionState.language === "en" ? "en-US" : "id-ID";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = (event) => {
+        let txt = "";
+        for (let i = 0; i < event.results.length; i++) {
+          txt += event.results[i][0].transcript + " ";
+        }
+        capturedTranscript = txt.trim();
+        liveEl.textContent = capturedTranscript || "Mendengarkan...";
+      };
+      try {
+        recognition.start();
+      } catch (_) {}
+    }
+
+    const durationMs = 6000;
+    const tickMs = 200;
+    const ticks = durationMs / tickMs;
+    for (let i = 0; i < ticks; i++) {
+      const rem = Math.ceil(((ticks - i) * tickMs) / 1000);
+      captureCounterText.textContent = `🎙 Merekam suara... ${rem} detik tersisa`;
+      stepProgressFill.style.width = `${((i + 1) / ticks) * 100}%`;
+      await sleep(tickMs);
+    }
+
+    if (recognition) {
+      try { recognition.stop(); } catch (_) {}
+    }
+    processor.disconnect();
+    source.disconnect();
+    const sr = audioCtx.sampleRate;
+    await audioCtx.close();
+    audioStream.getTracks().forEach((t) => t.stop());
+    audioStream = null;
+
+    const wavB64 = encodeMonoWavBase64(chunks, sr, 16000);
+    await submitSpeechAndProceed(wavB64, capturedTranscript);
+  } catch (err) {
+    alert("Mikrofon tidak dapat diakses (" + err.message + "). Gunakan opsi observasi pendamping lalu klik 'Lanjut Tanpa Mikrofon'.");
+  } finally {
+    setProcessing(false);
+    btn.disabled = false;
+    isStepRunning = false;
+  }
+});
+
+document.getElementById("manualFinishSpeechBtn").addEventListener("click", async () => {
+  if (isStepRunning) return;
+  isStepRunning = true;
+  try {
+    await submitSpeechAndProceed(null, null);
+  } finally {
+    setProcessing(false);
+    isStepRunning = false;
+  }
+});
+
+// --- STEP T: ONSET SELECTION -> FINALIZE & DISPLAY FULL REPORT ---
+document.querySelectorAll(".onset-choice").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const minsRaw = btn.dataset.mins;
+    const onsetMinutesAgo = minsRaw === "" ? null : parseInt(minsRaw, 10);
+
+    setProcessing(true, "Menyusun Laporan Akhir Skrining B.E.F.A.S.T....");
+    try {
+      const res = await fetch(`/api/befast/session/${sessionState.sessionId}/finalize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ onset_minutes_ago: onsetMinutesAgo }),
+      });
+      const report = await res.json();
+      sessionState.finalReport = report;
+      stopMediaDevices();
+      renderFinalReport(report);
+    } finally {
+      setProcessing(false);
     }
   });
 });
 
-function updateCombinedDecisionBox() {
-  const triggered = [];
-  if (befastState.B) triggered.push("B - Keseimbangan");
-  if (befastState.E) triggered.push("E - Penglihatan");
-  if (befastState.F) triggered.push("F - Asimetri Wajah (AI)");
-  if (befastState.A) triggered.push("A - Penurunan Lengan (AI)");
-  if (befastState.S) triggered.push("S - Gangguan Bicara");
+function renderFinalReport(report) {
+  seqRunnerView.classList.add("hidden");
+  seqIntroView.classList.add("hidden");
+  seqResultView.classList.remove("hidden");
 
-  const box = document.getElementById("befastDecisionBox");
-  if (triggered.length > 0) {
-    box.className = "decision-box danger";
-    box.innerHTML = `
-      <h3>⚠️ Indikasi Perlu Evaluasi Medis Segera</h3>
-      <p><strong>Indikator Terpicu:</strong> ${triggered.join(" · ")}</p>
-      <p style="margin-top:4px;">Jangan menunda pertolongan. Aktifkan SOS atau hubungi PSC 119 sekarang.</p>
-    `;
-  } else if (Object.values(befastState).some((v) => v === false)) {
-    box.className = "decision-box success";
-    box.innerHTML = `
-      <h3>Tidak Ada Indikasi Terdeteksi Sejauh Ini (Bukan Jaminan Bebas Stroke)</h3>
-      <p>Pemeriksaan AI tidak dapat menyingkirkan kemungkinan stroke. Jika korban tetap merasa tidak normal, segera tekan SOS.</p>
-    `;
-  }
-}
-
-document.getElementById("resetBefastBtn").addEventListener("click", () => {
-  ["B", "E", "F", "A", "S"].forEach((k) => (befastState[k] = null));
-  document.getElementById("symBalance").checked = false;
-  document.getElementById("symEyes").checked = false;
-  document.getElementById("symSpeech").checked = false;
-  stepPills.forEach((p) => p.classList.remove("done-ok", "done-alert"));
-  const box = document.getElementById("befastDecisionBox");
-  box.className = "decision-box neutral";
-  box.innerHTML = `<h3>Status Skrining B.E.F.A.S.T.</h3><p>Ikuti langkah B → E → F → A → S → T di atas.</p>`;
-  goToStep("B");
-});
-
-document.getElementById("befastSosBtn").addEventListener("click", () => {
-  triggerSos("B.E.F.A.S.T. Screening Escalation");
-});
-
-// --- TAB 1: CAMERA & MEDIAPIPE API ---
-const videoEl = document.getElementById("webcamVideo");
-const canvasEl = document.getElementById("captureCanvas");
-const previewImg = document.getElementById("annotatedPreview");
-const placeholderEl = document.getElementById("cameraPlaceholder");
-const startCamBtn = document.getElementById("startCamBtn");
-const stopCamBtn = document.getElementById("stopCamBtn");
-const analyzeOnceBtn = document.getElementById("analyzeOnceBtn");
-const runTimedTestBtn = document.getElementById("runTimedTestBtn");
-const liveLoopToggle = document.getElementById("liveLoopToggle");
-const imageUploadEl = document.getElementById("imageUpload");
-const lightingBadge = document.getElementById("lightingBadge");
-
-let mediaStream = null;
-let loopTimer = null;
-let isBusy = false;
-
-function getManualSymptoms() {
-  return {
-    balance: document.getElementById("symBalance").checked,
-    eyes: document.getElementById("symEyes").checked,
-    speech: document.getElementById("symSpeech").checked,
-  };
-}
-
-async function startCamera() {
-  if (mediaStream) return true;
-  try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 640, height: 480, facingMode: "user" },
-      audio: false,
-    });
-    videoEl.srcObject = mediaStream;
-    await videoEl.play();
-
-    placeholderEl.classList.add("hidden");
-    previewImg.classList.add("visible");
-    startCamBtn.disabled = true;
-    stopCamBtn.disabled = false;
-    analyzeOnceBtn.disabled = false;
-    runTimedTestBtn.disabled = false;
-
-    await captureAndAnalyze();
-    return true;
-  } catch (err) {
-    alert("Gagal mengakses kamera: " + err.message + "\nAnda tetap dapat menggunakan tombol Unggah Foto Uji.");
-    return false;
-  }
-}
-
-function stopCamera() {
-  if (loopTimer) {
-    clearInterval(loopTimer);
-    loopTimer = null;
-  }
-  liveLoopToggle.checked = false;
-  if (mediaStream) {
-    mediaStream.getTracks().forEach((t) => t.stop());
-    mediaStream = null;
-  }
-  startCamBtn.disabled = false;
-  stopCamBtn.disabled = true;
-  analyzeOnceBtn.disabled = true;
-  runTimedTestBtn.disabled = true;
-}
-
-async function sendImageToBefast(dataUrl, modeOverride = null) {
-  if (isBusy) return null;
-  isBusy = true;
-  try {
-    const res = await fetch("/api/befast/analyze-frame", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        image_base64: dataUrl,
-        mode: modeOverride || befastModeEl.value,
-        manual_symptoms: getManualSymptoms(),
-        return_annotated: true,
-      }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    const data = await res.json();
-    renderBefastResult(data);
-    return data;
-  } catch (err) {
-    console.error("BEFAST API error:", err);
-    return null;
-  } finally {
-    isBusy = false;
-  }
-}
-
-async function captureAndAnalyze(modeOverride = null) {
-  if (!mediaStream || videoEl.videoWidth === 0) return null;
-  canvasEl.width = videoEl.videoWidth;
-  canvasEl.height = videoEl.videoHeight;
-  const ctx = canvasEl.getContext("2d");
-  // Mirror horizontally for natural selfie experience
-  ctx.save();
-  ctx.scale(-1, 1);
-  ctx.drawImage(videoEl, -canvasEl.width, 0, canvasEl.width, canvasEl.height);
-  ctx.restore();
-  const dataUrl = canvasEl.toDataURL("image/jpeg", 0.8);
-  return await sendImageToBefast(dataUrl, modeOverride);
-}
-
-async function runTimedCheck(targetMode, durationSec = 5) {
-  const ok = await startCamera();
-  if (!ok) return;
-
-  befastModeEl.value = targetMode;
-  cameraOverlayBadge.classList.remove("hidden");
-
-  let flaggedCount = 0;
-  let validCount = 0;
-
-  for (let sec = durationSec; sec >= 1; sec--) {
-    cameraOverlayBadge.textContent =
-      targetMode === "face"
-        ? `Tersenyum lebar... ${sec} detik`
-        : `Tahan kedua lengan sejajar... ${sec} detik`;
-    const res = await captureAndAnalyze(targetMode);
-    if (res) {
-      if (targetMode === "face" && res.face_analysis.detected) {
-        validCount++;
-        if (res.face_analysis.flag) flaggedCount++;
-      } else if (targetMode === "arms" && res.arm_analysis.detected) {
-        validCount++;
-        if (res.arm_analysis.flag) flaggedCount++;
-      }
+  // Color stepper pills based on final scorecard
+  seqStepperPills.forEach((pill) => {
+    const key = pill.dataset.step;
+    pill.classList.remove("active", "completed-neutral", "done-ok", "done-alert");
+    if (key === "T") {
+      pill.classList.add(report.suggest_sos ? "done-alert" : "done-ok");
+      return;
     }
-    await new Promise((r) => setTimeout(r, 850));
-  }
+    const item = report.scorecard.find((s) => s.code === key);
+    if (item && item.completed) {
+      pill.classList.add(item.flag ? "done-alert" : "done-ok");
+    }
+  });
 
-  cameraOverlayBadge.classList.add("hidden");
-  if (validCount > 0) {
-    const isFlagged = flaggedCount >= Math.ceil(validCount * 0.4);
-    markStep(targetMode === "face" ? "F" : "A", isFlagged);
+  // Verdict Banner
+  const banner = document.getElementById("finalVerdictBanner");
+  let bannerCls = "success";
+  if (report.overall_risk === "HIGH_RISK_IMMEDIATE_EVALUATION") bannerCls = "danger";
+  else if (report.overall_risk === "INCOMPLETE_SCREENING") bannerCls = "warning";
+  banner.className = `decision-box ${bannerCls}`;
+  document.getElementById("finalVerdictTitle").textContent = report.verdict_title;
+  document.getElementById("finalVerdictAction").textContent = report.recommended_action;
+
+  // Golden Window & First Aid
+  document.getElementById("goldenWindowText").textContent = report.golden_window.message;
+  document.getElementById("finalFirstAidList").innerHTML = report.first_aid_steps
+    .map((s) => `<li>${s}</li>`)
+    .join("");
+
+  // 5-Letter Scorecard Grid
+  const grid = document.getElementById("finalScorecardGrid");
+  grid.innerHTML = report.scorecard
+    .map((item) => {
+      const cardCls = !item.completed ? "" : item.flag ? "flagged" : "passed";
+      const tagCls = !item.completed ? "skip" : item.flag ? "flag" : "ok";
+      const tagTxt = !item.completed ? "DILEWATI" : item.flag ? "PERLU EVALUASI" : "NORMAL";
+
+      // Format key numeric metrics concisely
+      const mLines = [];
+      if (item.code === "B" && item.metrics?.valid_frames) {
+        mLines.push(`Tilt rata-rata: ${item.metrics.mean_trunk_tilt_deg}°`);
+        mLines.push(`Sway std: ${item.metrics.lateral_sway_std} · p2p: ${item.metrics.sway_peak_to_peak}`);
+      } else if (item.code === "E" && item.metrics?.valid_frames) {
+        mLines.push(`Ptosis asym: ${item.metrics.ptosis_asymmetry}`);
+        mLines.push(`Conjugacy err: ${item.metrics.gaze_conjugacy_error}`);
+        if (item.metrics.gaze_pursuit_range !== null && item.metrics.gaze_pursuit_range !== undefined) {
+          mLines.push(`Pursuit range: ${item.metrics.gaze_pursuit_range}`);
+        }
+      } else if (item.code === "F" && item.metrics?.smile_frames) {
+        mLines.push(`Mouth droop (adj): ${item.metrics.baseline_adjusted_droop}`);
+        mLines.push(`Blendshape diff: ${item.metrics.blendshape_smile_asymmetry}`);
+      } else if (item.code === "A" && item.metrics?.valid_frames) {
+        mLines.push(`Median diff: ${item.metrics.median_height_diff}`);
+        mLines.push(`Drift drop L/R: ${item.metrics.left_drift_drop} / ${item.metrics.right_drift_drop}`);
+      } else if (item.code === "S") {
+        if (item.transcript_analysis?.provided) {
+          mLines.push(`Transkrip: "${item.transcript_analysis.transcript}" (${Math.round(item.transcript_analysis.similarity * 100)}%)`);
+        }
+        if (item.acoustic_analysis?.audio_available) {
+          mLines.push(`Tempo: ${item.acoustic_analysis.syllable_rate_sps} syl/s · Jeda: ${Math.round(item.acoustic_analysis.pause_ratio * 100)}%`);
+        }
+      }
+
+      return `
+        <div class="score-card ${cardCls}">
+          <div class="score-card-top">
+            <strong>${item.code} · ${item.label.split(" ")[0]}</strong>
+            <span class="status-tag ${tagCls}">${tagTxt}</span>
+          </div>
+          <p style="font-size: 0.84rem;">${item.summary}</p>
+          ${mLines.length ? `<div class="score-metrics-list">${mLines.join("<br/>")}</div>` : ""}
+        </div>`;
+    })
+    .join("");
+
+  // Arm Pronator Drift Chart
+  const armItem = report.scorecard.find((s) => s.code === "A");
+  drawArmDriftChart(armItem?.timeseries || []);
+
+  // Annotated Snapshots
+  const snaps = report.scorecard.filter((s) => s.snapshot);
+  const snapSection = document.getElementById("snapshotsSection");
+  if (snaps.length > 0) {
+    snapSection.classList.remove("hidden");
+    document.getElementById("snapshotsGrid").innerHTML = snaps
+      .map(
+        (s) => `
+        <figure class="snapshot-card">
+          <img src="${s.snapshot}" alt="Overlay ${s.code}" />
+          <figcaption><strong>${s.code} — ${s.label}</strong> (${s.status.replaceAll("_", " ")})</figcaption>
+        </figure>`
+      )
+      .join("");
+  } else {
+    snapSection.classList.add("hidden");
   }
 }
 
-function renderBefastResult(data) {
-  if (data.annotated_image) {
-    placeholderEl.classList.add("hidden");
-    previewImg.src = data.annotated_image;
-    previewImg.classList.add("visible");
+function drawArmDriftChart(series) {
+  const canvas = document.getElementById("armDriftChart");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.fillStyle = "#020617";
+  ctx.fillRect(0, 0, W, H);
+
+  if (!series || series.length < 2) {
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "13px Segoe UI";
+    ctx.fillText("Data time-series lengan belum tersedia untuk sesi ini.", 24, H / 2);
+    return;
   }
 
-  lightingBadge.textContent = `Pencahayaan: ${data.quality.lighting_note} (${data.quality.brightness})`;
+  const pad = { l: 42, r: 16, t: 18, b: 26 };
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
 
-  // Face card
-  const face = data.face_analysis;
-  document.getElementById("faceStatus").textContent = face.status.replaceAll("_", " ");
-  if (face.metrics) {
-    document.getElementById("faceDetail").textContent =
-      `Mouth diff: ${face.metrics.mouth_corner_asymmetry} (th ${face.metrics.mouth_threshold}) · ` +
-      `Eye diff: ${face.metrics.eye_aperture_asymmetry} · Roll: ${face.metrics.head_roll_deg}°`;
-  } else {
-    document.getElementById("faceDetail").textContent = face.message;
+  const allVals = series.flatMap((p) => [p.left, p.right]);
+  const yMin = Math.min(-0.6, Math.min(...allVals) - 0.1);
+  const yMax = Math.max(0.6, Math.max(...allVals) + 0.1);
+  const tMax = Math.max(1, series[series.length - 1].t);
+
+  const xOf = (t) => pad.l + (t / tMax) * plotW;
+  const yOf = (v) => pad.t + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+  // Zero reference line (shoulder level)
+  ctx.strokeStyle = "#334155";
+  ctx.setLineDash([4, 4]);
+  const yZero = yOf(0);
+  ctx.beginPath();
+  ctx.moveTo(pad.l, yZero);
+  ctx.lineTo(W - pad.r, yZero);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px Segoe UI";
+  ctx.fillText("Bahu", 6, yZero + 4);
+  ctx.fillText("0s", pad.l, H - 6);
+  ctx.fillText(`${tMax.toFixed(1)}s`, W - pad.r - 24, H - 6);
+
+  function plotSeries(key, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    series.forEach((p, idx) => {
+      const x = xOf(p.t);
+      const y = yOf(p[key]);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
   }
 
-  // Arm card
-  const arm = data.arm_analysis;
-  document.getElementById("armStatus").textContent = arm.status.replaceAll("_", " ");
-  if (arm.metrics) {
-    document.getElementById("armDetail").textContent =
-      `Wrist diff: ${arm.metrics.wrist_height_diff_norm} (th ${arm.metrics.threshold}) · ` +
-      `L: ${arm.metrics.left_wrist_rel} | R: ${arm.metrics.right_wrist_rel}`;
-  } else {
-    document.getElementById("armDetail").textContent = arm.message;
-  }
-
-  // Decision box
-  const dec = data.decision;
-  const box = document.getElementById("befastDecisionBox");
-  box.className = "decision-box " + (dec.suggest_sos ? "danger" : "success");
-  const triggersHtml = dec.triggered_indicators.length
-    ? `<p style="margin-top:6px;"><strong>Indikator Terpicu:</strong> ${dec.triggered_indicators.join(" · ")}</p>`
-    : "";
-  box.innerHTML = `<h3>${dec.title}</h3><p>${dec.recommended_action}</p>${triggersHtml}`;
-
-  // First aid steps
-  const ul = document.getElementById("befastFirstAid");
-  ul.innerHTML = dec.first_aid_steps.map((s) => `<li>${s}</li>`).join("");
+  plotSeries("left", "#38bdf8");
+  plotSeries("right", "#f59e0b");
 }
 
-startCamBtn.addEventListener("click", startCamera);
-stopCamBtn.addEventListener("click", stopCamera);
-analyzeOnceBtn.addEventListener("click", () => captureAndAnalyze());
-runTimedTestBtn.addEventListener("click", () => {
-  const target = befastModeEl.value === "arms" ? "arms" : "face";
-  runTimedCheck(target, 5);
-});
-document.getElementById("startFaceCheckBtn").addEventListener("click", () => runTimedCheck("face", 3));
-document.getElementById("startArmCheckBtn").addEventListener("click", () => runTimedCheck("arms", 5));
-
-liveLoopToggle.addEventListener("change", () => {
-  if (liveLoopToggle.checked && mediaStream) {
-    loopTimer = setInterval(() => captureAndAnalyze(), 500);
-  } else if (loopTimer) {
-    clearInterval(loopTimer);
-    loopTimer = null;
+// Final Report Action Buttons
+document.getElementById("finalSosBtn").addEventListener("click", () => {
+  const r = sessionState.finalReport;
+  if (r) {
+    document.getElementById("sosNotes").value =
+      `[${r.session_id}] Indikator B.E.F.A.S.T.: ${r.flagged_letters.join(", ") || "Manual"} — ${r.golden_window.message}`;
   }
+  triggerSos("Sequential B.E.F.A.S.T. AI Report Escalation");
 });
 
-imageUploadEl.addEventListener("change", (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => sendImageToBefast(reader.result);
-  reader.readAsDataURL(file);
+document.getElementById("copyHandoffBtn").addEventListener("click", async () => {
+  if (!sessionState.finalReport) return;
+  await navigator.clipboard.writeText(sessionState.finalReport.handoff_summary_text);
+  const btn = document.getElementById("copyHandoffBtn");
+  btn.textContent = "✓ Tersalin ke Clipboard!";
+  setTimeout(() => (btn.textContent = "📋 Salin Ringkasan PSC 119"), 2000);
 });
 
-// --- TAB 2: WEARABLE ANOMALY DETECTION ---
+document.getElementById("downloadReportBtn").addEventListener("click", () => {
+  if (!sessionState.finalReport) return;
+  const blob = new Blob([JSON.stringify(sessionState.finalReport, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${sessionState.finalReport.session_id}_BEFAST_Report.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById("restartSequenceBtn").addEventListener("click", () => {
+  seqResultView.classList.add("hidden");
+  seqRunnerView.classList.add("hidden");
+  seqIntroView.classList.remove("hidden");
+  seqStepperPills.forEach((p) => p.classList.remove("active", "completed-neutral", "done-ok", "done-alert"));
+});
+
+// =========================================================================
+// TAB 2: WEARABLE ANOMALY DETECTION
+// =========================================================================
 const scenarioSelect = document.getElementById("scenarioSelect");
 const runScenarioBtn = document.getElementById("runScenarioBtn");
 
@@ -441,7 +924,9 @@ function drawWearableChart(points) {
 
 runScenarioBtn.addEventListener("click", runWearableScenario);
 
-// --- TAB 3: HYBRID SOS ---
+// =========================================================================
+// TAB 3: HYBRID SOS
+// =========================================================================
 async function triggerSos(source) {
   switchTab("sos");
   const locationLabel = document.getElementById("sosLocation").value;
