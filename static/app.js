@@ -94,7 +94,10 @@ function showRunnerStep(stepKey) {
     document.getElementById("stageTitle").textContent = titles[stepKey][0];
     document.getElementById("stageSubtitle").textContent = titles[stepKey][1];
   }
-  captureCounterText.textContent = "Tekan tombol Mulai pada panel kanan untuk merekam langkah ini.";
+  captureCounterText.textContent =
+    stepKey === "ONSET"
+      ? "Pilih perkiraan waktu awal gejala pada panel kanan untuk menyusun Laporan Akhir."
+      : "Tekan tombol Mulai pada panel kanan untuk merekam langkah ini.";
 }
 
 function captureVideoFrameBase64() {
