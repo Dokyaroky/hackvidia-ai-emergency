@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hackvidia 11.0 — AI B.E.F.A.S.T. & Emergency Response</title>
+  <title>Hackvidia 11.0 — Sequential AI B.E.F.A.S.T. & Emergency Response</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -11,8 +11,8 @@
     <div class="brand">
       <div class="logo-dot"></div>
       <div>
-        <h1>AI Emergency Response Prototype</h1>
-        <p class="subtitle">Hackvidia Arkavidia 11.0 · Detect → Connect → Assist</p>
+        <h1>AI Emergency Response Platform</h1>
+        <p class="subtitle">Hackvidia Arkavidia 11.0 · Sequential B.E.F.A.S.T. AI + Wearable Anomaly + Hybrid SOS</p>
       </div>
     </div>
     <div class="topbar-actions">
@@ -22,176 +22,318 @@
   </header>
 
   <div class="disclaimer-banner">
-    <strong>Clinical Safety Notice:</strong> Sistem AI ini adalah alat bantu <em>skrining awal B.E.F.A.S.T.</em> dan
-    <em>pemantauan risiko</em>, <strong>BUKAN alat diagnosis medis</strong>. Hasil normal tidak menyingkirkan
-    kemungkinan stroke. Tombol SOS selalu tersedia kapan saja.
+    <strong>Clinical Safety Notice:</strong> Sistem AI ini melakukan skrining motorik, mata, wajah, lengan, dan bicara berbasis
+    protokol <strong>B.E.F.A.S.T.</strong> — <strong>BUKAN alat diagnosis medis</strong>. Hasil normal tidak menyingkirkan
+    kemungkinan stroke. Tombol <strong>SOS DARURAT</strong> selalu aktif kapan saja tanpa harus menyelesaikan tes.
   </div>
 
   <nav class="tabs">
-    <button class="tab active" data-tab="befast">1. Guided AI B.E.F.A.S.T. Screening</button>
+    <button class="tab active" data-tab="befast">1. Sequential AI B.E.F.A.S.T. Test</button>
     <button class="tab" data-tab="wearable">2. Smartwatch Anomaly Detection</button>
     <button class="tab" data-tab="sos">3. Hybrid SOS & Responder Dispatch</button>
   </nav>
 
   <main class="container">
-    <!-- TAB 1: GUIDED B.E.F.A.S.T. -->
+    <!-- ==================== TAB 1: SEQUENTIAL B.E.F.A.S.T. ==================== -->
     <section id="tab-befast" class="tab-panel active">
-      <!-- B-E-F-A-S-T Stepper -->
-      <div class="stepper" id="befastStepper">
-        <button class="step-pill active" data-step="B"><strong>B</strong><span>Balance</span></button>
-        <button class="step-pill" data-step="E"><strong>E</strong><span>Eyes</span></button>
-        <button class="step-pill" data-step="F"><strong>F</strong><span>Face (AI)</span></button>
-        <button class="step-pill" data-step="A"><strong>A</strong><span>Arms (AI)</span></button>
-        <button class="step-pill" data-step="S"><strong>S</strong><span>Speech</span></button>
-        <button class="step-pill" data-step="T"><strong>T</strong><span>Time & Hasil</span></button>
+      <!-- 6-Step Progress Bar -->
+      <div class="stepper" id="seqStepper">
+        <div class="step-pill" data-step="B"><strong>1 · B</strong><span>Balance (5s)</span></div>
+        <div class="step-pill" data-step="E"><strong>2 · E</strong><span>Eyes (6s)</span></div>
+        <div class="step-pill" data-step="F"><strong>3 · F</strong><span>Face (5s)</span></div>
+        <div class="step-pill" data-step="A"><strong>4 · A</strong><span>Arms (8s)</span></div>
+        <div class="step-pill" data-step="S"><strong>5 · S</strong><span>Speech (6s)</span></div>
+        <div class="step-pill" data-step="T"><strong>6 · T</strong><span>Final Result</span></div>
       </div>
 
-      <div class="grid-2 mt-12">
-        <!-- LEFT: CAMERA & LIVE MEDIAPIPE OVERLAY -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2>Kamera & Overlay MediaPipe</h2>
-              <p class="muted" id="cameraInstruction">Aktifkan kamera untuk pemeriksaan F (Wajah) dan A (Lengan).</p>
-            </div>
-            <div class="controls-row">
-              <select id="befastMode" class="select">
-                <option value="both" selected>Face + Arms</option>
-                <option value="face">Face Only (F)</option>
-                <option value="arms">Arms Only (A)</option>
-              </select>
-              <button id="startCamBtn" class="btn btn-primary">Mulai Kamera</button>
-              <button id="stopCamBtn" class="btn btn-secondary" disabled>Stop</button>
-            </div>
-          </div>
+      <!-- VIEW 1: INTRO / SETUP -->
+      <div id="seqIntroView" class="card mt-16 intro-card">
+        <div class="intro-header">
+          <span class="pill-tag">NIHSS-Aligned Prehospital AI Screening</span>
+          <h2>Pemeriksaan B.E.F.A.S.T. Berurutan (B → E → F → A → S → T)</h2>
+          <p class="muted">
+            Sistem akan memandu Anda melalui <strong>5 tes AI berurutan</strong> (~35 detik total) menggunakan kamera dan mikrofon,
+            kemudian menampilkan <strong>Laporan Skrining Lengkap & Golden Window 4,5 Jam</strong> di tahap akhir (T).
+          </p>
+        </div>
 
-          <div class="camera-stage">
-            <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
-            <canvas id="captureCanvas" class="hidden"></canvas>
-            <img id="annotatedPreview" alt="MediaPipe Annotated Preview" class="preview-img" />
-            <div id="cameraOverlayBadge" class="camera-overlay-badge hidden"></div>
-            <div id="cameraPlaceholder" class="placeholder">
-              <p>Klik <strong>Mulai Kamera</strong> untuk live MediaPipe Face & Pose Landmarker,</p>
-              <p>atau unggah foto uji untuk analisis cepat.</p>
-              <label class="btn btn-outline upload-label">
-                Unggah Foto Uji
-                <input type="file" id="imageUpload" accept="image/*" hidden />
-              </label>
-            </div>
+        <div class="sequence-preview-grid mt-16">
+          <div class="seq-mini-card">
+            <div class="seq-letter">B</div>
+            <h4>Balance (5 dtk)</h4>
+            <p>MediaPipe Pose mengukur goyangan lateral (<em>sway</em>) & kemiringan bahu.</p>
           </div>
-
-          <div class="controls-row mt-12">
-            <button id="analyzeOnceBtn" class="btn btn-primary" disabled>Analisis Frame</button>
-            <button id="runTimedTestBtn" class="btn btn-outline" disabled>Uji Tahan 5 Detik (F/A)</button>
-            <label class="toggle-label">
-              <input type="checkbox" id="liveLoopToggle" />
-              <span>Live (~2 FPS)</span>
-            </label>
-            <span id="lightingBadge" class="badge">Pencahayaan: —</span>
+          <div class="seq-mini-card">
+            <div class="seq-letter">E</div>
+            <h4>Eyes (6 dtk)</h4>
+            <p>Pelacakan iris 478-landmark (Kiri → Tengah → Kanan) & cek ptosis kelopak mata.</p>
+          </div>
+          <div class="seq-mini-card">
+            <div class="seq-letter">F</div>
+            <h4>Face (5 dtk)</h4>
+            <p>Perbandingan Netral → Senyum Lebar + 52 Neural Blendshapes (kompensasi miring).</p>
+          </div>
+          <div class="seq-mini-card">
+            <div class="seq-letter">A</div>
+            <h4>Arms (8 dtk)</h4>
+            <p>Uji tahan lengan (<em>Pronator Drift</em>) dengan regresi tren penurunan progresif.</p>
+          </div>
+          <div class="seq-mini-card">
+            <div class="seq-letter">S</div>
+            <h4>Speech (6 dtk)</h4>
+            <p>Analisis audio DSP (laju suku kata, jeda, modulasi) + akurasi pengulangan kalimat.</p>
           </div>
         </div>
 
-        <!-- RIGHT: GUIDED STEP CARD + LIVE METRICS -->
+        <div class="setup-bar mt-16">
+          <div class="setup-item">
+            <label for="seqLanguage">Bahasa Tes Bicara (S)</label>
+            <select id="seqLanguage" class="select">
+              <option value="id" selected>Bahasa Indonesia</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="setup-item">
+            <label for="seqArmDuration">Durasi Uji Tahan Lengan (A)</label>
+            <select id="seqArmDuration" class="select">
+              <option value="8" selected>8 detik (Rekomendasi)</option>
+              <option value="10">10 detik (Standar Klinis NIHSS)</option>
+              <option value="5">5 detik (Demo Cepat)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="intro-actions mt-16">
+          <button id="startSequenceBtn" class="btn btn-primary btn-lg">▶ Mulai Tes B.E.F.A.S.T. Berurutan</button>
+          <p class="muted" id="permissionHint">Kamera & mikrofon akan diminta sekali di awal. Jika perangkat tidak tersedia, opsi fallback tetap disediakan.</p>
+        </div>
+      </div>
+
+      <!-- VIEW 2: ACTIVE TEST RUNNER -->
+      <div id="seqRunnerView" class="grid-2 mt-16 hidden">
+        <!-- LEFT: LIVE SENSOR STAGE -->
         <div class="card">
-          <!-- Guided Step Panels -->
-          <div id="stepPanel-B" class="step-panel active">
-            <h2>B — Balance (Keseimbangan)</h2>
-            <p class="muted">Apakah korban tiba-tiba kehilangan keseimbangan, pusing hebat, atau kesulitan berjalan/berdiri?</p>
-            <div class="choice-row mt-12">
-              <button class="btn btn-secondary choice-btn" data-sym="balance" data-val="false">Tidak Ada Gejala</button>
-              <button class="btn btn-sos choice-btn" data-sym="balance" data-val="true">Ya, Ada Gangguan Keseimbangan</button>
+          <div class="card-header">
+            <div>
+              <h2 id="stageTitle">Kamera Pemeriksaan</h2>
+              <p class="muted" id="stageSubtitle">Posisikan wajah & tubuh bagian atas dengan pencahayaan cukup.</p>
+            </div>
+            <span id="sessionIdBadge" class="badge">Session: —</span>
+          </div>
+
+          <!-- Animated Gaze Target Track (Shown during Step E) -->
+          <div id="gazeTrackWrap" class="gaze-track-wrap hidden">
+            <div class="gaze-labels">
+              <span id="gazeLblLeft">← KIRI</span>
+              <span id="gazeLblCenter">TENGAH</span>
+              <span id="gazeLblRight">KANAN →</span>
+            </div>
+            <div class="gaze-rail">
+              <div id="gazeDot" class="gaze-dot pos-center"></div>
             </div>
           </div>
 
-          <div id="stepPanel-E" class="step-panel">
-            <h2>E — Eyes (Penglihatan)</h2>
-            <p class="muted">Apakah korban mengalami penglihatan kabur mendadak, penglihatan ganda, atau hilang penglihatan pada satu/kedua mata?</p>
-            <div class="choice-row mt-12">
-              <button class="btn btn-secondary choice-btn" data-sym="eyes" data-val="false">Penglihatan Normal</button>
-              <button class="btn btn-sos choice-btn" data-sym="eyes" data-val="true">Ya, Ada Gangguan Penglihatan</button>
+          <div class="camera-stage" id="liveCameraStage">
+            <video id="seqVideo" autoplay playsinline muted class="live-video"></video>
+            <canvas id="seqCaptureCanvas" class="hidden"></canvas>
+            <div id="stageGuideOverlay" class="guide-overlay"></div>
+            <div id="stageStatusPill" class="camera-overlay-badge hidden">Siap</div>
+            <div id="noCamNotice" class="placeholder hidden">
+              <p>Kamera tidak aktif. Anda tetap dapat melanjutkan dengan observasi gejala atau mengunggah data uji.</p>
             </div>
           </div>
 
-          <div id="stepPanel-F" class="step-panel">
-            <h2>F — Face (Asimetri Wajah · AI Computer Vision)</h2>
-            <p class="muted">
-              Minta korban <strong>tersenyum lebar</strong> menghadap kamera. MediaPipe FaceLandmarker mengukur asimetri sudut mulut & mata (dengan kompensasi kemiringan kepala).
+          <!-- Audio Waveform Stage (Shown during Step S) -->
+          <div id="speechAudioStage" class="speech-stage hidden">
+            <div class="speech-phrase-box">
+              <span class="pill-tag">Bacakan Kalimat Ini Dengan Jelas</span>
+              <blockquote id="speechReferenceText" class="speech-quote">—</blockquote>
+            </div>
+            <canvas id="speechWaveCanvas" width="540" height="100"></canvas>
+            <div class="transcript-live-box">
+              <span class="muted">Transkrip Langsung (Web Speech API):</span>
+              <div id="liveTranscriptText" class="transcript-text">Menunggu rekaman suara...</div>
+            </div>
+          </div>
+
+          <div class="progress-track mt-12">
+            <div id="stepProgressFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div class="stage-footer mt-12">
+            <span id="captureCounterText" class="muted">Siap memulai langkah ini.</span>
+            <button id="abortToIntroBtn" class="btn btn-outline btn-sm">Batalkan Sesi</button>
+          </div>
+        </div>
+
+        <!-- RIGHT: ACTIVE STEP INSTRUCTION & CONTROLS -->
+        <div class="card">
+          <!-- Step B Panel -->
+          <div id="runnerStep-B" class="runner-panel hidden">
+            <span class="pill-tag">Langkah 1 dari 5 · Balance</span>
+            <h2 class="mt-8">B — Uji Keseimbangan & Postur (5 Detik)</h2>
+            <p class="muted mt-8">
+              Duduk tegak tanpa bersandar atau berdiri menghadap kamera selama <strong>5 detik</strong>.
+              AI mengukur goyangan tubuh lateral (<em>sway</em>) dan kemiringan bahu melalui MediaPipe Pose.
             </p>
-            <div class="controls-row mt-12">
-              <button id="startFaceCheckBtn" class="btn btn-primary">Jalankan Pemeriksaan Wajah (AI)</button>
-              <button class="btn btn-outline next-step-btn" data-next="A">Lanjut ke Arms (A) →</button>
+            <div class="symptom-prompt mt-16">
+              <label>Apakah pengguna merasakan pusing berputar mendadak / hampir jatuh?</label>
+              <div class="radio-row mt-8">
+                <label class="chip"><input type="radio" name="bDizziness" value="false" checked /> Tidak</label>
+                <label class="chip"><input type="radio" name="bDizziness" value="true" /> Ya, pusing / hilang keseimbangan</label>
+              </div>
+            </div>
+            <div class="runner-actions mt-16">
+              <button id="runStepBBtn" class="btn btn-primary btn-lg full-width">▶ Mulai Rekam Keseimbangan (5 dtk)</button>
+              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="B">Lewati Langkah Ini →</button>
             </div>
           </div>
 
-          <div id="stepPanel-A" class="step-panel">
-            <h2>A — Arms (Kelemahan Lengan · AI Pose Estimation)</h2>
-            <p class="muted">
-              Minta korban <strong>mengangkat kedua lengan lurus ke depan</strong> setinggi bahu dan tahan selama 5 detik. MediaPipe PoseLandmarker mendeteksi jika salah satu lengan turun (<em>arm drift</em>).
+          <!-- Step E Panel -->
+          <div id="runnerStep-E" class="runner-panel hidden">
+            <span class="pill-tag">Langkah 2 dari 5 · Eyes</span>
+            <h2 class="mt-8">E — Uji Lirikan Mata & Kelopak (6 Detik)</h2>
+            <p class="muted mt-8">
+              <strong>Tahan kepala tetap diam</strong> dan ikuti titik bercahaya di atas layar hanya dengan <strong>lirikan bola mata</strong>:
+              <em>Kiri (2 dtk) → Tengah (2 dtk) → Kanan (2 dtk)</em>. AI melacak keselarasan iris dan asimetri kelopak mata (ptosis).
             </p>
-            <div class="controls-row mt-12">
-              <button id="startArmCheckBtn" class="btn btn-primary">Mulai Uji Tahan Lengan 5 Detik (AI)</button>
-              <button class="btn btn-outline next-step-btn" data-next="S">Lanjut ke Speech (S) →</button>
+            <div class="symptom-prompt mt-16">
+              <label>Apakah ada penglihatan kabur mendadak, berbayang (ganda), atau gelap sebagian?</label>
+              <div class="radio-row mt-8">
+                <label class="chip"><input type="radio" name="eVision" value="false" checked /> Tidak, penglihatan normal</label>
+                <label class="chip"><input type="radio" name="eVision" value="true" /> Ya, ada gangguan penglihatan</label>
+              </div>
+            </div>
+            <div class="runner-actions mt-16">
+              <button id="runStepEBtn" class="btn btn-primary btn-lg full-width">▶ Mulai Pelacakan Mata (6 dtk)</button>
+              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="E">Lewati Langkah Ini →</button>
             </div>
           </div>
 
-          <div id="stepPanel-S" class="step-panel">
-            <h2>S — Speech (Kemampuan Bicara)</h2>
-            <p class="muted">Minta korban mengulangi kalimat sederhana berikut dengan suara jelas:</p>
-            <blockquote class="speech-quote">"Hari ini cuaca cerah di Bandung dan saya siap dibantu."</blockquote>
-            <div class="choice-row mt-12">
-              <button class="btn btn-secondary choice-btn" data-sym="speech" data-val="false">Bicara Jelas & Normal</button>
-              <button class="btn btn-sos choice-btn" data-sym="speech" data-val="true">Bicara Pelo / Sulit Dimengerti</button>
+          <!-- Step F Panel -->
+          <div id="runnerStep-F" class="runner-panel hidden">
+            <span class="pill-tag">Langkah 3 dari 5 · Face</span>
+            <h2 class="mt-8">F — Uji Simetri Wajah: Netral → Senyum (5 Detik)</h2>
+            <p class="muted mt-8">
+              Tes dibagi menjadi dua fase otomatis agar simetri alami tetap diperhitungkan:
+            </p>
+            <ol class="step-bullets mt-8">
+              <li><strong>Fase 1 (2 dtk):</strong> Wajah rileks / ekspresi netral menghadap lurus ke kamera.</li>
+              <li><strong>Fase 2 (3 dtk):</strong> <strong>Tersenyum lebar & perlihatkan gigi</strong> saat instruksi berubah!</li>
+            </ol>
+            <div class="runner-actions mt-16">
+              <button id="runStepFBtn" class="btn btn-primary btn-lg full-width">▶ Mulai Tes Wajah 2-Fase (5 dtk)</button>
+              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="F">Lewati Langkah Ini →</button>
             </div>
           </div>
 
-          <div id="stepPanel-T" class="step-panel">
-            <h2>T — Time (Ringkasan & Tindakan Segera)</h2>
-            <p class="muted">Jika terdapat salah satu tanda B.E.F.A.S.T., waktu sangat berharga. Segera aktifkan SOS atau hubungi PSC 119.</p>
-            <div class="controls-row mt-12">
-              <button id="befastSosBtn" class="btn btn-sos">🚨 Aktifkan SOS Sekarang</button>
-              <button id="resetBefastBtn" class="btn btn-outline">Ulangi Pemeriksaan</button>
+          <!-- Step A Panel -->
+          <div id="runnerStep-A" class="runner-panel hidden">
+            <span class="pill-tag">Langkah 4 dari 5 · Arms</span>
+            <h2 class="mt-8">A — Uji Pronator Drift Lengan (<span id="armDurLabel">8</span> Detik)</h2>
+            <p class="muted mt-8">
+              Mundur sedikit agar bahu, siku, dan kedua pergelangan tangan terlihat. Angkat <strong>kedua lengan lurus ke depan setinggi bahu</strong>
+              dan tahan stabil hingga hitungan selesai. AI memantau perbedaan ketinggian & penurunan progresif (<em>drift</em>).
+            </p>
+            <div class="runner-actions mt-16">
+              <button id="runStepABtn" class="btn btn-primary btn-lg full-width">▶ Mulai Uji Tahan Lengan (<span id="armDurBtnLabel">8</span> dtk)</button>
+              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="A">Lewati Langkah Ini →</button>
             </div>
           </div>
 
-          <!-- Hidden sync checkboxes for manual symptoms -->
-          <input type="checkbox" id="symBalance" hidden />
-          <input type="checkbox" id="symEyes" hidden />
-          <input type="checkbox" id="symSpeech" hidden />
-
-          <hr class="divider" />
-
-          <!-- Live Decision Box -->
-          <div id="befastDecisionBox" class="decision-box neutral">
-            <h3>Status Skrining B.E.F.A.S.T.</h3>
-            <p>Ikuti langkah B → E → F → A → S → T di atas atau langsung jalankan pemeriksaan kamera AI.</p>
-          </div>
-
-          <!-- Live AI Metrics -->
-          <div class="metrics-grid">
-            <div class="metric-card">
-              <div class="metric-label">F — Facial Asymmetry</div>
-              <div id="faceStatus" class="metric-value">—</div>
-              <div id="faceDetail" class="metric-sub">Mouth / Eye symmetry (head-roll compensated)</div>
+          <!-- Step S Panel -->
+          <div id="runnerStep-S" class="runner-panel hidden">
+            <span class="pill-tag">Langkah 5 dari 5 · Speech</span>
+            <h2 class="mt-8">S — Uji Bicara & Kelancaran Artikulasi (6 Detik)</h2>
+            <p class="muted mt-8">
+              Tekan tombol rekam, lalu bacakan kalimat di sebelah kiri dengan suara normal dan jelas.
+              AI menganalisis audio WAV (laju suku kata, jeda, kejelasan modulasi) serta akurasi kata.
+            </p>
+            <div class="symptom-prompt mt-16">
+              <label>Observasi Pendamping / Pengguna (opsional):</label>
+              <div class="radio-row mt-8">
+                <label class="chip"><input type="radio" name="sCompanion" value="auto" checked /> Biarkan AI Menilai</label>
+                <label class="chip"><input type="radio" name="sCompanion" value="false" /> Bicara Jelas</label>
+                <label class="chip"><input type="radio" name="sCompanion" value="true" /> Pelo / Sulit Dimengerti</label>
+              </div>
             </div>
-            <div class="metric-card">
-              <div class="metric-label">A — Arm Elevation Drift</div>
-              <div id="armStatus" class="metric-value">—</div>
-              <div id="armDetail" class="metric-sub">Normalized wrist height difference</div>
+            <div class="runner-actions mt-16">
+              <button id="runStepSBtn" class="btn btn-primary btn-lg full-width">🎙 Mulai Rekam Suara (6 dtk)</button>
+              <button id="manualFinishSpeechBtn" class="btn btn-outline full-width mt-8">Lanjut Tanpa Mikrofon →</button>
             </div>
           </div>
 
-          <div class="guidance-box">
-            <h4>Panduan Keselamatan & Pertolongan Pertama</h4>
-            <ul id="befastFirstAid">
-              <li>Catat waktu awal munculnya gejala (Time).</li>
-              <li>Jangan menunggu pemeriksaan AI selesai jika gejala stroke terlihat jelas — segera tekan SOS.</li>
-            </ul>
+          <!-- Step Onset Prompt (Before Finalizing Step T) -->
+          <div id="runnerStep-ONSET" class="runner-panel hidden">
+            <span class="pill-tag">Tahap Akhir · Time of Onset</span>
+            <h2 class="mt-8">T — Kapan Gejala Pertama Kali Muncul?</h2>
+            <p class="muted mt-8">
+              Informasi waktu sangat krusial untuk dokter IGD (batas <strong>Golden Window 4,5 jam</strong> penanganan trombolisis stroke).
+            </p>
+            <div class="onset-grid mt-16">
+              <button class="btn btn-secondary onset-choice" data-mins="15">Baru saja (&lt; 30 menit)</button>
+              <button class="btn btn-secondary onset-choice" data-mins="75">30 menit – 2 jam lalu</button>
+              <button class="btn btn-secondary onset-choice" data-mins="200">2 – 4,5 jam lalu</button>
+              <button class="btn btn-secondary onset-choice" data-mins="360">Lebih dari 4,5 jam lalu</button>
+              <button class="btn btn-primary onset-choice full-span" data-mins="">Tidak Ada Gejala / Waktu Tidak Diketahui → Lihat Hasil Lengkap</button>
+            </div>
           </div>
+
+          <div id="stepProcessingBox" class="decision-box neutral mt-16 hidden">
+            <h3>⏳ Memproses Data AI...</h3>
+            <p id="stepProcessingMsg">Menganalisis frame MediaPipe / audio DSP di server.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: STEP T — FINAL COMPREHENSIVE REPORT -->
+      <div id="seqResultView" class="hidden mt-16">
+        <div id="finalVerdictBanner" class="decision-box neutral">
+          <h2 id="finalVerdictTitle">Hasil Akhir B.E.F.A.S.T.</h2>
+          <p id="finalVerdictAction" class="mt-8"></p>
+        </div>
+
+        <div class="grid-2 mt-16">
+          <div class="card">
+            <h3>⏱ Golden Window & Waktu Pemeriksaan (T)</h3>
+            <p id="goldenWindowText" class="mt-8"></p>
+            <div class="guidance-box mt-12">
+              <h4>Langkah Pertolongan Pertama & Keselamatan</h4>
+              <ul id="finalFirstAidList"></ul>
+            </div>
+            <div class="controls-row mt-16">
+              <button id="finalSosBtn" class="btn btn-sos">🚨 Aktifkan Hybrid SOS (Auto-Isi Hasil)</button>
+              <button id="copyHandoffBtn" class="btn btn-outline">📋 Salin Ringkasan PSC 119</button>
+              <button id="downloadReportBtn" class="btn btn-outline">⬇ Unduh JSON</button>
+              <button id="restartSequenceBtn" class="btn btn-secondary">↻ Ulangi Tes Baru</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>📈 Grafik Pronator Drift Lengan (Step A)</h3>
+            <p class="muted">Ketinggian pergelangan tangan kiri vs kanan terhadap bahu sepanjang durasi tahan.</p>
+            <div class="chart-wrap mt-12">
+              <canvas id="armDriftChart" width="520" height="200"></canvas>
+            </div>
+            <div class="chart-legend">
+              <span><i class="dot dot-hr"></i> Lengan Kiri</span>
+              <span><i class="dot dot-ex"></i> Lengan Kanan</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5-Letter Scorecard -->
+        <h3 class="mt-16" style="margin-bottom: 10px;">Rincian Hasil Per Tes (B · E · F · A · S)</h3>
+        <div id="finalScorecardGrid" class="scorecard-grid"></div>
+
+        <!-- Visual Evidence Snapshots -->
+        <div id="snapshotsSection" class="card mt-16 hidden">
+          <h3>Bukti Visual Overlay MediaPipe</h3>
+          <div id="snapshotsGrid" class="snapshots-grid mt-12"></div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: WEARABLE ANOMALY -->
+    <!-- ==================== TAB 2: WEARABLE ANOMALY ==================== -->
     <section id="tab-wearable" class="tab-panel">
       <div class="card">
         <div class="card-header">
@@ -253,7 +395,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: HYBRID SOS -->
+    <!-- ==================== TAB 3: HYBRID SOS ==================== -->
     <section id="tab-sos" class="tab-panel">
       <div class="grid-2">
         <div class="card">
@@ -267,7 +409,7 @@
           </div>
           <div class="form-group">
             <label for="sosNotes">Ringkasan Kondisi / Catatan</label>
-            <input id="sosNotes" class="input" value="Indikasi B.E.F.A.S.T. terdeteksi saat pemeriksaan awal." />
+            <textarea id="sosNotes" class="input" rows="3">Indikasi B.E.F.A.S.T. terdeteksi saat pemeriksaan awal.</textarea>
           </div>
           <button id="triggerSosTabBtn" class="btn btn-sos full-width">🚨 Kirim Hybrid Emergency SOS</button>
 
