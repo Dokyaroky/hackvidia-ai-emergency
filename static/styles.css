@@ -576,6 +576,7 @@ body {
 .btn-sm {
   padding: 5px 10px;
   font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .intro-card {
@@ -799,9 +800,15 @@ body {
 }
 
 /* Final Step T Scorecard */
+#armDriftChart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 .scorecard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
 }
 
