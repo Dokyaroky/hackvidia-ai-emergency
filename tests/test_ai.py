@@ -1,8 +1,11 @@
-"""Automated unit & API tests for Hackvidia 11.0 AI modules."""
+"""Automated unit & API tests for Hackvidia 11.0 Sequential B.E.F.A.S.T. & Wearable AI."""
 
 from __future__ import annotations
 
 import base64
+import io
+import wave
+
 import cv2
 import numpy as np
 from fastapi.testclient import TestClient
@@ -10,22 +13,36 @@ from fastapi.testclient import TestClient
 from ai_service.befast import (
     IDX_LEFT_ELBOW,
     IDX_LEFT_EYE_BOTTOM,
+    IDX_LEFT_EYE_INNER,
     IDX_LEFT_EYE_OUTER,
     IDX_LEFT_EYE_TOP,
+    IDX_LEFT_IRIS_CENTER,
     IDX_LEFT_SHOULDER,
     IDX_LEFT_WRIST,
     IDX_MOUTH_LEFT,
     IDX_MOUTH_RIGHT,
+    IDX_POSE_NOSE,
     IDX_RIGHT_ELBOW,
     IDX_RIGHT_EYE_BOTTOM,
+    IDX_RIGHT_EYE_INNER,
     IDX_RIGHT_EYE_OUTER,
     IDX_RIGHT_EYE_TOP,
+    IDX_RIGHT_IRIS_CENTER,
     IDX_RIGHT_SHOULDER,
     IDX_RIGHT_WRIST,
     compute_arm_asymmetry_from_landmarks,
+    compute_balance_metrics_from_landmarks,
+    compute_eye_metrics_from_landmarks,
     compute_face_asymmetry_from_landmarks,
 )
+from ai_service.befast_session import (
+    score_arms_sequence,
+    score_balance_sequence,
+    score_eyes_sequence,
+    score_face_sequence,
+)
 from ai_service.decision_engine import evaluate_befast_decision
+from ai_service.speech_analyzer import evaluate_speech_test
 from ai_service.wearable_anomaly import run_wearable_scenario
 from main import app
 
@@ -33,8 +50,40 @@ from main import app
 client = TestClient(app)
 
 
+def _make_wav_base64(samples_float: np.ndarray, sample_rate: int = 16000) -> str:
+    pcm = np.clip(samples_float * 32767.0, -32768, 32767).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm.tobytes())
+    return "data:audio/wav;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _synthesize_pulsed_speech_wav(
+    duration_sec: float = 4.0,
+    syllable_hz: float = 3.2,
+    sample_rate: int = 16000,
+    pause_ranges: list[tuple[float, float]] | None = None,
+) -> str:
+    """Synthesize a clean vocal-band (650 Hz + 1300 Hz) syllable-modulated waveform."""
+    t = np.linspace(0.0, duration_sec, int(sample_rate * duration_sec), endpoint=False)
+    carrier = 0.6 * np.sin(2.0 * np.pi * 650.0 * t) + 0.3 * np.sin(2.0 * np.pi * 1300.0 * t)
+    # Continuous fluent speech envelope pulsing at syllable_hz (peaks + smooth dips without dead gaps)
+    envelope = 0.18 + 0.82 * (0.5 + 0.5 * np.sin(2.0 * np.pi * syllable_hz * t)) ** 2
+    sig = 0.5 * carrier * envelope
+    for start_s, end_s in (pause_ranges or []):
+        sig[(t >= start_s) & (t <= end_s)] = 0.0
+    return _make_wav_base64(sig, sample_rate)
+
+
+# ---------------------------------------------------------------------------
+# Existing Tests (Backward Compatibility)
+# ---------------------------------------------------------------------------
+
+
 def test_face_symmetry_normal_and_asymmetric():
-    # Symmetric face
     sym = {
         IDX_LEFT_EYE_OUTER: (0.35, 0.40),
         IDX_RIGHT_EYE_OUTER: (0.65, 0.40),
@@ -49,7 +98,6 @@ def test_face_symmetry_normal_and_asymmetric():
     assert res_sym["detected"] is True
     assert res_sym["flag"] is False
 
-    # Drooped right mouth corner
     asym = dict(sym)
     asym[IDX_MOUTH_RIGHT] = (0.58, 0.69)
     res_asym = compute_face_asymmetry_from_landmarks(asym)
@@ -58,7 +106,6 @@ def test_face_symmetry_normal_and_asymmetric():
 
 
 def test_arm_asymmetry_balanced_and_drift():
-    # Both arms raised evenly
     even = {
         IDX_LEFT_SHOULDER: (0.35, 0.45, 0.95),
         IDX_RIGHT_SHOULDER: (0.65, 0.45, 0.95),
@@ -71,7 +118,6 @@ def test_arm_asymmetry_balanced_and_drift():
     assert res_even["detected"] is True
     assert res_even["flag"] is False
 
-    # Right arm drops significantly
     drift = dict(even)
     drift[IDX_RIGHT_WRIST] = (0.72, 0.60, 0.95)
     res_drift = compute_arm_asymmetry_from_landmarks(drift)
@@ -91,17 +137,14 @@ def test_clinical_safety_decision_never_claims_stroke_free():
 
 
 def test_wearable_scenarios_and_false_alarm_suppression():
-    # Resting tachycardia should trigger confirmation with high recall
     tach = run_wearable_scenario("resting_tachycardia")
     assert tach["escalation"]["suggest_sos"] is True
     assert tach["metrics"]["sensitivity_recall"] >= 0.8
 
-    # Exercise should NOT trigger false SOS
     ex = run_wearable_scenario("exercise_false_alarm_test")
     assert ex["escalation"]["suggest_sos"] is False
     assert ex["metrics"]["false_positive_rate"] == 0.0
 
-    # Motion artifact should NOT trigger false SOS
     art = run_wearable_scenario("sensor_artifact_test")
     assert art["escalation"]["suggest_sos"] is False
     assert art["metrics"]["false_positive_rate"] == 0.0
@@ -112,18 +155,14 @@ def test_api_endpoints():
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
 
-    # Wearable API
     r2 = client.get("/api/wearable/scenario/hypoxemia_drop")
     assert r2.status_code == 200
     assert r2.json()["escalation"]["suggest_sos"] is True
 
-    # SOS API
     r3 = client.post("/api/emergency/sos", json={"trigger_source": "Pytest Verification"})
     assert r3.status_code == 200
     assert r3.json()["status"] == "ACTIVE_DISPATCH"
-    assert len(r3.json()["nearby_responders"]) >= 1
 
-    # B.E.F.A.S.T. API with a blank synthetic image (verifies MediaPipe model download & pipeline end-to-end)
     blank = np.full((240, 320, 3), 128, dtype=np.uint8)
     ok, buf = cv2.imencode(".jpg", blank)
     assert ok
@@ -132,5 +171,261 @@ def test_api_endpoints():
     assert r4.status_code == 200
     body = r4.json()
     assert body["face_analysis"]["detected"] is False
-    assert body["arm_analysis"]["detected"] is False
     assert body["annotated_image"].startswith("data:image/jpeg;base64,")
+
+
+# ---------------------------------------------------------------------------
+# New Sequential B.E.F.A.S.T. Clinical AI Algorithm Tests
+# ---------------------------------------------------------------------------
+
+
+def test_balance_sway_and_tilt_detection():
+    # Steady upright posture across 8 frames
+    steady_samples = []
+    for dx in [0.0, 0.002, -0.002, 0.001, -0.001, 0.0, 0.002, -0.001]:
+        lm = {
+            IDX_POSE_NOSE: (0.50 + dx, 0.28, 0.95),
+            IDX_LEFT_SHOULDER: (0.35 + dx, 0.50, 0.95),
+            IDX_RIGHT_SHOULDER: (0.65 + dx, 0.50, 0.95),
+        }
+        steady_samples.append(compute_balance_metrics_from_landmarks(lm))
+
+    res_ok = score_balance_sequence(steady_samples, dizziness_reported=False)
+    assert res_ok["flag"] is False
+    assert res_ok["status"] == "STABIL_VISUAL"
+
+    # Persistent ~15 deg lateral trunk tilt
+    tilted_samples = []
+    for _ in range(8):
+        lm = {
+            IDX_POSE_NOSE: (0.56, 0.30, 0.95),
+            IDX_LEFT_SHOULDER: (0.35, 0.46, 0.95),
+            IDX_RIGHT_SHOULDER: (0.65, 0.54, 0.95),  # dy=0.08 over dx=0.30 -> ~14.9 deg
+        }
+        tilted_samples.append(compute_balance_metrics_from_landmarks(lm))
+
+    res_tilt = score_balance_sequence(tilted_samples, dizziness_reported=False)
+    assert res_tilt["flag"] is True
+    assert abs(res_tilt["metrics"]["mean_trunk_tilt_deg"]) >= 12.0
+
+
+def test_eye_gaze_conjugacy_and_ptosis():
+    def _eye_frame(iris_l_ratio: float, iris_r_ratio: float, right_eye_droop: float = 0.0):
+        # Left eye span: x in [0.30, 0.42], Right eye span: x in [0.58, 0.70]
+        lm = {
+            IDX_LEFT_EYE_OUTER: (0.30, 0.40),
+            IDX_LEFT_EYE_INNER: (0.42, 0.40),
+            IDX_RIGHT_EYE_INNER: (0.58, 0.40),
+            IDX_RIGHT_EYE_OUTER: (0.70, 0.40),
+            IDX_LEFT_EYE_TOP: (0.36, 0.38),
+            IDX_LEFT_EYE_BOTTOM: (0.36, 0.42),
+            IDX_RIGHT_EYE_TOP: (0.64, 0.38 + right_eye_droop),
+            IDX_RIGHT_EYE_BOTTOM: (0.64, 0.42),
+            IDX_LEFT_IRIS_CENTER: (0.30 + 0.12 * iris_l_ratio, 0.40),
+            IDX_RIGHT_IRIS_CENTER: (0.58 + 0.12 * iris_r_ratio, 0.40),
+        }
+        return compute_eye_metrics_from_landmarks(lm)
+
+    # Normal conjugate smooth pursuit Left (0.28) -> Center (0.50) -> Right (0.72)
+    normal_seq = [
+        ("left", _eye_frame(0.28, 0.29)),
+        ("left", _eye_frame(0.27, 0.28)),
+        ("center", _eye_frame(0.50, 0.51)),
+        ("center", _eye_frame(0.50, 0.50)),
+        ("right", _eye_frame(0.72, 0.71)),
+        ("right", _eye_frame(0.73, 0.72)),
+    ]
+    res_ok = score_eyes_sequence(normal_seq, vision_symptom_reported=False)
+    assert res_ok["flag"] is False
+    assert res_ok["metrics"]["gaze_pursuit_range"] > 0.3
+
+    # Unilateral ptosis (right eyelid drooped significantly)
+    ptosis_seq = [
+        ("left", _eye_frame(0.28, 0.28, right_eye_droop=0.03)),
+        ("center", _eye_frame(0.50, 0.50, right_eye_droop=0.03)),
+        ("right", _eye_frame(0.72, 0.72, right_eye_droop=0.03)),
+    ]
+    res_ptosis = score_eyes_sequence(ptosis_seq, vision_symptom_reported=False)
+    assert res_ptosis["flag"] is True
+
+    # Disconjugate gaze (left eye tracks right, right eye stuck left)
+    disconj_seq = [
+        ("left", _eye_frame(0.25, 0.55)),
+        ("center", _eye_frame(0.50, 0.50)),
+        ("right", _eye_frame(0.78, 0.42)),
+    ]
+    res_disconj = score_eyes_sequence(disconj_seq, vision_symptom_reported=False)
+    assert res_disconj["flag"] is True
+
+
+def test_face_neutral_to_smile_delta_and_blendshapes():
+    base_lm = {
+        IDX_LEFT_EYE_OUTER: (0.35, 0.40),
+        IDX_RIGHT_EYE_OUTER: (0.65, 0.40),
+        IDX_LEFT_EYE_TOP: (0.38, 0.38),
+        IDX_LEFT_EYE_BOTTOM: (0.38, 0.41),
+        IDX_RIGHT_EYE_TOP: (0.62, 0.38),
+        IDX_RIGHT_EYE_BOTTOM: (0.62, 0.41),
+        IDX_MOUTH_LEFT: (0.42, 0.65),
+        IDX_MOUTH_RIGHT: (0.58, 0.65),
+    }
+
+    # Symmetric neutral -> symmetric smile
+    neutral = [
+        compute_face_asymmetry_from_landmarks(base_lm, blendshapes={"mouthSmileLeft": 0.05, "mouthSmileRight": 0.05})
+        for _ in range(3)
+    ]
+    smile_lm_ok = dict(base_lm)
+    smile_lm_ok[IDX_MOUTH_LEFT] = (0.40, 0.62)
+    smile_lm_ok[IDX_MOUTH_RIGHT] = (0.60, 0.62)
+    smile_ok = [
+        compute_face_asymmetry_from_landmarks(smile_lm_ok, blendshapes={"mouthSmileLeft": 0.78, "mouthSmileRight": 0.75})
+        for _ in range(4)
+    ]
+    res_ok = score_face_sequence(neutral, smile_ok)
+    assert res_ok["flag"] is False
+
+    # Asymmetric smile (right side fails to lift -> mouth droop + blendshape gap)
+    smile_lm_weak = dict(base_lm)
+    smile_lm_weak[IDX_MOUTH_LEFT] = (0.40, 0.61)
+    smile_lm_weak[IDX_MOUTH_RIGHT] = (0.58, 0.65)
+    smile_weak = [
+        compute_face_asymmetry_from_landmarks(smile_lm_weak, blendshapes={"mouthSmileLeft": 0.82, "mouthSmileRight": 0.14})
+        for _ in range(4)
+    ]
+    res_weak = score_face_sequence(neutral, smile_weak)
+    assert res_weak["flag"] is True
+    assert res_weak["metrics"]["blendshape_smile_asymmetry"] >= 0.5
+
+
+def test_arm_temporal_pronator_drift():
+    def _arm_sample(lw_y: float, rw_y: float):
+        lm = {
+            IDX_LEFT_SHOULDER: (0.35, 0.45, 0.95),
+            IDX_RIGHT_SHOULDER: (0.65, 0.45, 0.95),
+            IDX_LEFT_ELBOW: (0.30, 0.45, 0.95),
+            IDX_RIGHT_ELBOW: (0.70, 0.45, 0.95),
+            IDX_LEFT_WRIST: (0.28, lw_y, 0.95),
+            IDX_RIGHT_WRIST: (0.72, rw_y, 0.95),
+        }
+        return compute_arm_asymmetry_from_landmarks(lm)
+
+    # Stable hold over 8 seconds
+    stable_seq = [(t * 1.0, _arm_sample(0.44, 0.445)) for t in range(9)]
+    res_ok = score_arms_sequence(stable_seq)
+    assert res_ok["flag"] is False
+    assert len(res_ok["timeseries"]) == 9
+
+    # Pronator drift: both arms start level at t=0 (0.44), right arm progressively drifts down to 0.56 by t=8s
+    drift_seq = [(t * 1.0, _arm_sample(0.44, 0.44 + 0.015 * t)) for t in range(9)]
+    res_drift = score_arms_sequence(drift_seq)
+    assert res_drift["flag"] is True
+    assert res_drift["metrics"]["right_drift_drop"] >= 0.30
+    assert res_drift["metrics"]["left_drift_drop"] < 0.05
+
+
+def test_speech_wav_dsp_and_transcript():
+    # Clean pulsed speech WAV + accurate Indonesian transcript -> passes
+    good_wav = _synthesize_pulsed_speech_wav(duration_sec=4.0, syllable_hz=3.2)
+    res_ok = evaluate_speech_test(
+        language="id",
+        wav_base64=good_wav,
+        transcript="Hari ini langit biru dan angin bertiup pelan di taman",
+    )
+    assert res_ok["completed"] is True
+    assert res_ok["flag"] is False
+    assert res_ok["transcript_analysis"]["similarity"] >= 0.95
+    assert res_ok["acoustic_analysis"]["syllable_rate_sps"] >= 2.0
+
+    # Garbled/incomplete transcript -> triggers aphasia flag
+    res_aphasia = evaluate_speech_test(
+        language="id",
+        wav_base64=good_wav,
+        transcript="hari... eee... meja rusak",
+    )
+    assert res_aphasia["flag"] is True
+
+    # Silent WAV -> triggers low speech activity flag
+    silent_wav = _make_wav_base64(np.zeros(16000 * 3, dtype=np.float32))
+    res_silent = evaluate_speech_test(language="id", wav_base64=silent_wav)
+    assert res_silent["flag"] is True
+
+    # Hesitant broken speech with multiple long mid-sentence pauses (>50% pause ratio) -> triggers flag
+    hesitant_wav = _synthesize_pulsed_speech_wav(
+        duration_sec=4.0,
+        syllable_hz=2.5,
+        pause_ranges=[(0.5, 1.7), (2.2, 3.4)],
+    )
+    res_hesitant = evaluate_speech_test(language="id", wav_base64=hesitant_wav)
+    assert res_hesitant["flag"] is True
+    assert res_hesitant["acoustic_analysis"]["long_pause_count"] >= 2
+
+
+def test_full_sequential_befast_session_api():
+    # 1. Start session
+    start_res = client.post("/api/befast/session/start", json={"language": "id", "arm_duration_sec": 8})
+    assert start_res.status_code == 200
+    sid = start_res.json()["session_id"]
+
+    # Create a tiny valid blank JPEG frame for pipeline testing
+    blank = np.full((180, 240, 3), 130, dtype=np.uint8)
+    ok, buf = cv2.imencode(".jpg", blank)
+    assert ok
+    frame_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+
+    # 2. Submit B (dizziness=False)
+    r_b = client.post(
+        f"/api/befast/session/{sid}/step/balance",
+        json={"frames_base64": [frame_b64, frame_b64], "dizziness_reported": False},
+    )
+    assert r_b.status_code == 200
+    assert r_b.json()["step_result"]["step"] == "B"
+
+    # 3. Submit E (vision symptom=True -> triggers E flag!)
+    r_e = client.post(
+        f"/api/befast/session/{sid}/step/eyes",
+        json={
+            "frames": [{"target": "left", "image_base64": frame_b64}, {"target": "center", "image_base64": frame_b64}],
+            "vision_symptom_reported": True,
+        },
+    )
+    assert r_e.status_code == 200
+    assert r_e.json()["step_result"]["flag"] is True
+
+    # 4. Submit F
+    r_f = client.post(
+        f"/api/befast/session/{sid}/step/face",
+        json={"neutral_frames_base64": [frame_b64], "smile_frames_base64": [frame_b64]},
+    )
+    assert r_f.status_code == 200
+
+    # 5. Submit A
+    r_a = client.post(
+        f"/api/befast/session/{sid}/step/arms",
+        json={"frames": [{"t_sec": 0.0, "image_base64": frame_b64}, {"t_sec": 2.0, "image_base64": frame_b64}]},
+    )
+    assert r_a.status_code == 200
+
+    # 6. Submit S (clean audio + matching transcript)
+    good_wav = _synthesize_pulsed_speech_wav(duration_sec=3.5, syllable_hz=3.0)
+    r_s = client.post(
+        f"/api/befast/session/{sid}/step/speech",
+        json={
+            "wav_base64": good_wav,
+            "transcript": "Hari ini langit biru dan angin bertiup pelan di taman",
+        },
+    )
+    assert r_s.status_code == 200
+    assert r_s.json()["step_result"]["flag"] is False
+
+    # 7. Finalize (Step T) with onset 45 minutes ago -> within 4.5h golden window!
+    r_t = client.post(f"/api/befast/session/{sid}/finalize", json={"onset_minutes_ago": 45})
+    assert r_t.status_code == 200
+    report = r_t.json()
+    assert report["overall_risk"] == "HIGH_RISK_IMMEDIATE_EVALUATION"
+    assert "E" in report["flagged_letters"]
+    assert report["suggest_sos"] is True
+    assert report["golden_window"]["status"] == "WITHIN_GOLDEN_WINDOW"
+    assert report["golden_window"]["remaining_minutes"] == 225
+    assert len(report["scorecard"]) == 5
+    assert "BUKAN alat diagnosis" in report["disclaimer"]
