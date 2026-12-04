@@ -1,0 +1,9 @@
+services:
+  hackvidia-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hackvidia-ai-emergency
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
