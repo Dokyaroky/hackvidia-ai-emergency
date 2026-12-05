@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../domain/models/ai_models.dart';
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/widgets/charts.dart';
 import '../../core/widgets/common_widgets.dart';
 
 /// Screen 12 — Hasil Tes B.E.F.A.S.T. + Golden Window + AI #2 Holistic Fusion + AI #1 Disease Analytics
@@ -158,6 +159,7 @@ class _DualAiResultScreenState extends State<DualAiResultScreen> {
                             ),
                             const SizedBox(height: 10),
                             _buildMediaPipeSnapshotsStrip(bf.scorecard),
+                            _buildArmDriftCard(bf.scorecard),
                             const SizedBox(height: 12),
                           ],
 
@@ -336,6 +338,39 @@ class _DualAiResultScreenState extends State<DualAiResultScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildArmDriftCard(List<BefastScoreItem> scorecard) {
+    final armList = scorecard.where((s) => s.code == 'A' && s.timeseries.length >= 2).toList();
+    if (armList.isEmpty) return const SizedBox.shrink();
+    final samples = armList.first.timeseries;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: MedifirstCard(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: <Widget>[
+                Text(
+                  'Grafik Pronator Drift Lengan (8 dtk)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  '● Kiri (Biru)  ● Kanan (Merah)',
+                  style: TextStyle(fontSize: 10.5, color: MedifirstColors.textMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ArmDriftChart(samples: samples),
+          ],
+        ),
       ),
     );
   }

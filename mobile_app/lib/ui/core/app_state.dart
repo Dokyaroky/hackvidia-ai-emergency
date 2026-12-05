@@ -5,6 +5,7 @@ import '../../data/repositories/medifirst_repository.dart';
 import '../../domain/models/ai_models.dart';
 import '../../domain/models/app_entities.dart';
 import '../../domain/models/medical_profile.dart';
+import 'gps_helper.dart';
 import 'sos_alarm_controller.dart';
 
 /// Central MVVM ViewModel (`ChangeNotifier`) managing Medifirst app state across all 16 screens,
@@ -237,6 +238,42 @@ class MedifirstAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 1-Tap Demo Persona Switcher to showcase AI #2 medical-history contrast live.
+  Future<void> applyDemoPersona({required bool highRiskSenior}) async {
+    final next = highRiskSenior
+        ? const MedicalProfile()
+        : const MedicalProfile(
+            fullName: 'Rina Kusuma',
+            email: 'rina.kusuma@medifirst.id',
+            bloodType: 'A+',
+            emergencyContact: 'Dedi Kusuma (Ayah) · 0813-9876-5432',
+            age: 23,
+            sex: 'female',
+            bmi: 21.0,
+            avgGlucoseMgDl: 92,
+            cholesterolMgDl: 165,
+            baselineRestingHr: 68,
+            baselineSystolicBp: 112,
+            baselineDiastolicBp: 74,
+            smokingStatus: 'never',
+            hypertension: false,
+            diabetes: false,
+            atrialFibrillation: false,
+            coronaryHeartDisease: false,
+            priorStrokeOrTia: false,
+            asthmaCopd: false,
+            anticoagulants: false,
+            antiplatelets: false,
+            betaBlockers: false,
+            insulinOrSulfonylurea: false,
+            drugAllergies: <String>[],
+          );
+    _profile = next;
+    await repository.saveProfile(next);
+    await addActivity('Persona demo diganti: ${next.fullName} (${next.age.round()} thn)');
+    await refreshHomeHolistic();
+  }
+
   Future<void> setMembershipPlan(MembershipPlan plan) async {
     _plan = plan;
     await repository.saveMembershipPlan(plan);
@@ -364,6 +401,7 @@ class MedifirstAppState extends ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
+      final gps = await captureDeviceGps();
       final summary = <String, dynamic>{
         'full_name': _profile.fullName,
         'age': _profile.age.round(),
@@ -377,6 +415,9 @@ class MedifirstAppState extends ChangeNotifier {
       _activeSos = await repository.dispatchSos(
         triggerSource: triggerSource,
         notes: notes,
+        lat: gps.lat,
+        lng: gps.lng,
+        locationLabel: gps.label,
         patientSummary: summary,
       );
       if (_activeSos!.broadcastSeq > _lastSeenSosSeq) {

@@ -201,9 +201,9 @@ class _BefastRunnerScreenState extends State<BefastRunnerScreen> {
         if (mounted) setState(() => _processing = true);
         await api.submitArmsStep(sessionId: sid, timedFrames: timed);
       } else if (_stepIdx == 4) {
-        // STEP S — Speech 6s 16 kHz Mono WAV Microphone Capture
+        // STEP S — Speech 6s 16 kHz Mono WAV Microphone Capture + Live Web Speech API STT
         setState(() => _phaseBanner = 'S · Bacakan kalimat sekarang (6 dtk)...');
-        final wavB64 = await _media.recordWav16kBase64(
+        final speechCapture = await _media.recordWav16kBase64(
           duration: const Duration(seconds: 6),
           onProgress: (level, prog) {
             if (mounted) {
@@ -213,13 +213,24 @@ class _BefastRunnerScreenState extends State<BefastRunnerScreen> {
               });
             }
           },
+          onTranscript: (liveText) {
+            if (mounted) {
+              setState(() {
+                _transcriptCtrl.text = liveText;
+              });
+            }
+          },
         );
         if (mounted) setState(() => _processing = true);
-        final txt = _transcriptCtrl.text.trim();
+        final typedOrLive = _transcriptCtrl.text.trim().isNotEmpty
+            ? _transcriptCtrl.text.trim()
+            : (speechCapture.transcript ?? '');
         await api.submitSpeechStep(
           sessionId: sid,
-          wavBase64: (wavB64 != null && wavB64.isNotEmpty) ? wavB64 : null,
-          transcript: txt.isEmpty ? null : txt,
+          wavBase64: (speechCapture.wavBase64 != null && speechCapture.wavBase64!.isNotEmpty)
+              ? speechCapture.wavBase64
+              : null,
+          transcript: typedOrLive.isEmpty ? null : typedOrLive,
           companionSlurred: _slurReported ? true : null,
         );
       }

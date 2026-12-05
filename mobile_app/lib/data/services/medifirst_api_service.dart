@@ -195,6 +195,9 @@ class MedifirstApiService {
   Future<SosDispatchResult> triggerSos({
     required String triggerSource,
     required String notes,
+    double lat = -6.8915,
+    double lng = 107.6107,
+    String locationLabel = 'Kawasan Kampus Pilot (Bandung)',
     Map<String, dynamic>? patientSummary,
   }) async {
     final res = await _client.post(
@@ -202,6 +205,9 @@ class MedifirstApiService {
       headers: _jsonHeaders,
       body: jsonEncode(<String, dynamic>{
         'trigger_source': triggerSource,
+        'lat': lat,
+        'lng': lng,
+        'location_label': locationLabel,
         'notes': notes,
         if (patientSummary != null) 'patient_summary': patientSummary,
       }),

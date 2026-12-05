@@ -131,6 +131,26 @@ class HolisticAssessmentResult {
   }
 }
 
+class ArmDriftSample {
+  const ArmDriftSample({
+    required this.tSec,
+    required this.leftLevel,
+    required this.rightLevel,
+  });
+
+  final double tSec;
+  final double leftLevel;
+  final double rightLevel;
+
+  factory ArmDriftSample.fromJson(Map<String, dynamic> json) {
+    return ArmDriftSample(
+      tSec: (json['t'] as num?)?.toDouble() ?? 0.0,
+      leftLevel: (json['left'] as num?)?.toDouble() ?? 0.0,
+      rightLevel: (json['right'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
 class BefastScoreItem {
   const BefastScoreItem({
     required this.code,
@@ -140,6 +160,7 @@ class BefastScoreItem {
     required this.status,
     required this.summary,
     this.snapshot,
+    this.timeseries = const <ArmDriftSample>[],
   });
 
   final String code;
@@ -149,8 +170,13 @@ class BefastScoreItem {
   final String status;
   final String summary;
   final String? snapshot;
+  final List<ArmDriftSample> timeseries;
 
   factory BefastScoreItem.fromJson(Map<String, dynamic> json) {
+    final tsRaw = json['timeseries'];
+    final ts = tsRaw is List
+        ? tsRaw.whereType<Map<String, dynamic>>().map(ArmDriftSample.fromJson).toList()
+        : const <ArmDriftSample>[];
     return BefastScoreItem(
       code: (json['code'] as String?) ?? '',
       name: (json['label'] as String?) ?? (json['name'] as String?) ?? '',
@@ -159,6 +185,7 @@ class BefastScoreItem {
       status: (json['status'] as String?) ?? 'SKIPPED',
       summary: (json['summary'] as String?) ?? '',
       snapshot: json['snapshot'] as String?,
+      timeseries: ts,
     );
   }
 }
@@ -328,6 +355,8 @@ class SosDispatchResult {
     required this.notes,
     required this.responders,
     required this.timeline,
+    this.lat = -6.8915,
+    this.lng = 107.6107,
     this.broadcastSeq = 0,
     this.acknowledged = false,
     this.acknowledgedBy,
@@ -341,6 +370,8 @@ class SosDispatchResult {
   final String notes;
   final List<ResponderEta> responders;
   final List<String> timeline;
+  final double lat;
+  final double lng;
   final int broadcastSeq;
   final bool acknowledged;
   final String? acknowledgedBy;
@@ -359,6 +390,8 @@ class SosDispatchResult {
       notes: notes,
       responders: responders,
       timeline: timeline ?? this.timeline,
+      lat: lat,
+      lng: lng,
       broadcastSeq: broadcastSeq,
       acknowledged: acknowledged ?? this.acknowledged,
       acknowledgedBy: acknowledgedBy ?? this.acknowledgedBy,
@@ -391,6 +424,8 @@ class SosDispatchResult {
         }
         return e.toString();
       }).toList(),
+      lat: (loc['lat'] as num?)?.toDouble() ?? -6.8915,
+      lng: (loc['lng'] as num?)?.toDouble() ?? 107.6107,
       broadcastSeq: (json['broadcast_seq'] as num?)?.toInt() ?? 0,
       acknowledged: acknowledged,
       acknowledgedBy: acknowledgedBy,

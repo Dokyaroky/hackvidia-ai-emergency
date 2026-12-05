@@ -39,12 +39,14 @@ class _StubBefastMediaController implements BefastMediaController {
   }
 
   @override
-  Future<String?> recordWav16kBase64({
+  Future<({String? wavBase64, String? transcript})> recordWav16kBase64({
     required Duration duration,
     required void Function(double level, double progress) onProgress,
+    void Function(String transcript)? onTranscript,
+    String languageCode = 'id-ID',
   }) async {
     onProgress(0.0, 1.0);
-    return null;
+    return (wavBase64: null, transcript: null);
   }
 
   @override

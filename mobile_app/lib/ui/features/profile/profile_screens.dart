@@ -198,6 +198,66 @@ class ProfilScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
 
+                // 1-Tap Demo Persona Switcher (Contrast AI #2 Medical History live!)
+                MedifirstCard(
+                  backgroundColor: MedifirstColors.brandSoft,
+                  borderColor: MedifirstColors.brandSoftBorder,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Demo Persona AI #2 (Kontras Riwayat Medis)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: MedifirstColors.brandHover,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Bandingkan hasil AI #2 antara pasien risiko tinggi (Antikoagulan + Stroke/TIA) vs pengguna muda sehat dalam 1 ketukan:',
+                        style: TextStyle(fontSize: 11.5, color: MedifirstColors.textSecondary),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: p.anticoagulants
+                                    ? MedifirstColors.emergencyRed
+                                    : MedifirstColors.brandPrimary,
+                                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                              ),
+                              onPressed: () => state.applyDemoPersona(highRiskSenior: true),
+                              child: const Text(
+                                'Budi (68 · Antikoag.)',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                              ),
+                              onPressed: () => state.applyDemoPersona(highRiskSenior: false),
+                              child: const Text(
+                                'Rina (23 · Sehat)',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
                 // Quick Profile Actions
                 Row(
                   children: <Widget>[

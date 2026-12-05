@@ -200,3 +200,87 @@ class _RadarMapPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// CustomPainter for the 8-second Arm Pronator Drift timeseries (Step A MediaPipe Pose).
+class ArmDriftChart extends StatelessWidget {
+  const ArmDriftChart({super.key, required this.samples});
+
+  final List<ArmDriftSample> samples;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 120,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: MedifirstColors.darkSurface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.all(10),
+      child: CustomPaint(
+        painter: _ArmDriftChartPainter(samples),
+      ),
+    );
+  }
+}
+
+class _ArmDriftChartPainter extends CustomPainter {
+  _ArmDriftChartPainter(this.samples);
+
+  final List<ArmDriftSample> samples;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (samples.length < 2) return;
+
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.1)
+      ..strokeWidth = 1;
+    canvas.drawLine(Offset(0, size.height * 0.5), Offset(size.width, size.height * 0.5), gridPaint);
+
+    double yMin = -0.35;
+    double yMax = 0.35;
+    for (final s in samples) {
+      yMin = math.min(yMin, math.min(s.leftLevel, s.rightLevel) - 0.08);
+      yMax = math.max(yMax, math.max(s.leftLevel, s.rightLevel) + 0.08);
+    }
+    final tMax = math.max(1.0, samples.last.tSec);
+
+    double xOf(double t) => (t / tMax) * size.width;
+    double yOf(double v) => size.height - ((v - yMin) / math.max(0.01, yMax - yMin)) * size.height;
+
+    final leftPath = Path();
+    final rightPath = Path();
+    for (int i = 0; i < samples.length; i++) {
+      final s = samples[i];
+      final x = xOf(s.tSec);
+      final yl = yOf(s.leftLevel);
+      final yr = yOf(s.rightLevel);
+      if (i == 0) {
+        leftPath.moveTo(x, yl);
+        rightPath.moveTo(x, yr);
+      } else {
+        leftPath.lineTo(x, yl);
+        rightPath.lineTo(x, yr);
+      }
+    }
+
+    canvas.drawPath(
+      leftPath,
+      Paint()
+        ..color = const Color(0xFF38BDF8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+    canvas.drawPath(
+      rightPath,
+      Paint()
+        ..color = MedifirstColors.emergencyRed
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArmDriftChartPainter oldDelegate) => oldDelegate.samples != samples;
+}

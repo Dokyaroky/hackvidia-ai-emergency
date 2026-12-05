@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
@@ -110,13 +111,57 @@ class _WebBefastMediaController implements BefastMediaController {
   }
 
   @override
-  Future<String?> recordWav16kBase64({
+  Future<({String? wavBase64, String? transcript})> recordWav16kBase64({
     required Duration duration,
     required void Function(double level, double progress) onProgress,
+    void Function(String transcript)? onTranscript,
+    String languageCode = 'id-ID',
   }) async {
     web.AudioContext? audioCtx;
     web.ScriptProcessorNode? processor;
     web.MediaStreamAudioSourceNode? source;
+    JSObject? speechRec;
+    String liveTranscript = '';
+
+    // Start Web Speech API (SpeechRecognition / webkitSpeechRecognition) if supported
+    try {
+      final win = globalContext;
+      final ctor = win.getProperty<JSAny?>('SpeechRecognition'.toJS) ??
+          win.getProperty<JSAny?>('webkitSpeechRecognition'.toJS);
+      if (ctor != null && ctor.isA<JSFunction>()) {
+        final rec = (ctor as JSFunction).callAsConstructor<JSObject>();
+        rec.setProperty('lang'.toJS, languageCode.toJS);
+        rec.setProperty('continuous'.toJS, true.toJS);
+        rec.setProperty('interimResults'.toJS, true.toJS);
+        rec.setProperty(
+          'onresult'.toJS,
+          ((JSObject evt) {
+            try {
+              final results = evt.getProperty<JSObject?>('results'.toJS);
+              if (results == null) return;
+              final len = (results.getProperty<JSNumber?>('length'.toJS)?.toDartInt) ?? 0;
+              final buf = StringBuffer();
+              for (int i = 0; i < len; i++) {
+                final resItem = results.getProperty<JSObject?>(i.toJS);
+                final alt0 = resItem?.getProperty<JSObject?>(0.toJS);
+                final txt = alt0?.getProperty<JSString?>('transcript'.toJS)?.toDart;
+                if (txt != null && txt.isNotEmpty) {
+                  buf.write(txt);
+                  buf.write(' ');
+                }
+              }
+              liveTranscript = buf.toString().trim();
+              if (liveTranscript.isNotEmpty) {
+                onTranscript?.call(liveTranscript);
+              }
+            } catch (_) {}
+          }).toJS,
+        );
+        rec.callMethod<JSAny?>('start'.toJS);
+        speechRec = rec;
+      }
+    } catch (_) {}
+
     try {
       final constraints = web.MediaStreamConstraints(
         audio: true.toJS,
@@ -154,6 +199,10 @@ class _WebBefastMediaController implements BefastMediaController {
         onProgress(latestLevel, (i + 1) / ticks);
       }
 
+      try {
+        speechRec?.callMethod<JSAny?>('stop'.toJS);
+      } catch (_) {}
+
       final inputRate = audioCtx.sampleRate.round();
       processor.disconnect();
       source.disconnect();
@@ -161,16 +210,23 @@ class _WebBefastMediaController implements BefastMediaController {
       _stopStream(_audioStream);
       _audioStream = null;
 
-      return _encodeWavBase64(chunks, inputRate, 16000);
+      return (
+        wavBase64: _encodeWavBase64(chunks, inputRate, 16000),
+        transcript: liveTranscript.isEmpty ? null : liveTranscript,
+      );
     } catch (_) {
       try {
+        speechRec?.callMethod<JSAny?>('stop'.toJS);
         processor?.disconnect();
         source?.disconnect();
         if (audioCtx != null) await audioCtx.close().toDart;
       } catch (_) {}
       _stopStream(_audioStream);
       _audioStream = null;
-      return null;
+      return (
+        wavBase64: null,
+        transcript: liveTranscript.isEmpty ? null : liveTranscript,
+      );
     }
   }
 

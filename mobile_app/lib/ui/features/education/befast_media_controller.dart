@@ -11,10 +11,13 @@ abstract class BefastMediaController {
   String? captureJpegBase64();
   Widget buildCameraPreview();
 
-  /// Records mono 16 kHz PCM WAV audio for [duration] while streaming live RMS level (0..1).
-  Future<String?> recordWav16kBase64({
+  /// Records mono 16 kHz PCM WAV audio for [duration] while streaming live RMS level (0..1)
+  /// and optional Web Speech API live transcript (when supported by browser).
+  Future<({String? wavBase64, String? transcript})> recordWav16kBase64({
     required Duration duration,
     required void Function(double level, double progress) onProgress,
+    void Function(String transcript)? onTranscript,
+    String languageCode = 'id-ID',
   });
 
   void stopAll();

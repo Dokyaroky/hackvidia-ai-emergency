@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
+import '../../core/gps_helper.dart';
 import '../../core/medifirst_tokens.dart';
 import '../../core/widgets/charts.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -133,6 +134,19 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
                       ],
 
                       EmergencyRadarMap(locationLabel: sos.locationLabel),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => openGoogleMapsRoute(sos.lat, sos.lng),
+                          icon: const Icon(Icons.map_rounded, size: 17, color: MedifirstColors.brandPrimary),
+                          label: Text(
+                            'Buka Lokasi GPS di Google Maps (${sos.lat.toStringAsFixed(4)}, ${sos.lng.toStringAsFixed(4)})',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       const MedifirstCard(
                         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -395,6 +409,18 @@ class SosNakesScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => openGoogleMapsRoute(
+                      sos?.lat ?? -6.8915,
+                      sos?.lng ?? 107.6107,
+                    ),
+                    icon: const Icon(Icons.directions_rounded, color: MedifirstColors.brandPrimary),
+                    label: const Text('Buka Rute Navigasi Google Maps →'),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
