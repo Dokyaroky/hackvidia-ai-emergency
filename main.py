@@ -543,6 +543,19 @@ def serve_pwa_fallback() -> FileResponse:
     return FileResponse(str(index_path))
 
 
+@app.get("/download")
+def download_android_apk() -> FileResponse:
+    """Serve the signed Medifirst Android APK (v1.0) directly for 1-tap mobile download."""
+    apk_path = STATIC_DIR / "downloads" / "Medifirst-v1.0.apk"
+    if not apk_path.exists():
+        raise HTTPException(status_code=404, detail="Android APK not found.")
+    return FileResponse(
+        str(apk_path),
+        media_type="application/vnd.android.package-archive",
+        filename="Medifirst-v1.0.apk",
+    )
+
+
 @app.get("/manifest.json")
 def serve_manifest() -> FileResponse:
     fl_dir = _resolve_flutter_web_dir()
