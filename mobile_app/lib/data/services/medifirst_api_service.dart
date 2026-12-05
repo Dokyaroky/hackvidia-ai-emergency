@@ -116,12 +116,13 @@ class MedifirstApiService {
   Future<Map<String, dynamic>> submitEyesStep({
     required String sessionId,
     required bool visionSymptomReported,
+    List<Map<String, dynamic>> taggedFrames = const <Map<String, dynamic>>[],
   }) async {
     final res = await _client.post(
       _uri('/api/befast/session/$sessionId/step/eyes'),
       headers: _jsonHeaders,
       body: jsonEncode(<String, dynamic>{
-        'frames': const <Map<String, dynamic>>[],
+        'frames': taggedFrames,
         'vision_symptom_reported': visionSymptomReported,
       }),
     );
@@ -131,13 +132,15 @@ class MedifirstApiService {
   /// POST /api/befast/session/{sessionId}/step/face
   Future<Map<String, dynamic>> submitFaceStep({
     required String sessionId,
+    List<String> neutralFramesBase64 = const <String>[],
+    List<String> smileFramesBase64 = const <String>[],
   }) async {
     final res = await _client.post(
       _uri('/api/befast/session/$sessionId/step/face'),
       headers: _jsonHeaders,
       body: jsonEncode(<String, dynamic>{
-        'neutral_frames_base64': const <String>[],
-        'smile_frames_base64': const <String>[],
+        'neutral_frames_base64': neutralFramesBase64,
+        'smile_frames_base64': smileFramesBase64,
       }),
     );
     return _decodeJson(res, 'B.E.F.A.S.T. Step F');
@@ -146,12 +149,13 @@ class MedifirstApiService {
   /// POST /api/befast/session/{sessionId}/step/arms
   Future<Map<String, dynamic>> submitArmsStep({
     required String sessionId,
+    List<Map<String, dynamic>> timedFrames = const <Map<String, dynamic>>[],
   }) async {
     final res = await _client.post(
       _uri('/api/befast/session/$sessionId/step/arms'),
       headers: _jsonHeaders,
       body: jsonEncode(<String, dynamic>{
-        'frames': const <Map<String, dynamic>>[],
+        'frames': timedFrames,
       }),
     );
     return _decodeJson(res, 'B.E.F.A.S.T. Step A');
@@ -160,6 +164,7 @@ class MedifirstApiService {
   /// POST /api/befast/session/{sessionId}/step/speech
   Future<Map<String, dynamic>> submitSpeechStep({
     required String sessionId,
+    String? wavBase64,
     String? transcript,
     bool? companionSlurred,
   }) async {
@@ -167,6 +172,7 @@ class MedifirstApiService {
       _uri('/api/befast/session/$sessionId/step/speech'),
       headers: _jsonHeaders,
       body: jsonEncode(<String, dynamic>{
+        'wav_base64': wavBase64,
         'transcript': transcript,
         'companion_slurred': companionSlurred,
       }),

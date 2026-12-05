@@ -139,6 +139,7 @@ class BefastScoreItem {
     required this.flag,
     required this.status,
     required this.summary,
+    this.snapshot,
   });
 
   final String code;
@@ -147,6 +148,7 @@ class BefastScoreItem {
   final bool flag;
   final String status;
   final String summary;
+  final String? snapshot;
 
   factory BefastScoreItem.fromJson(Map<String, dynamic> json) {
     return BefastScoreItem(
@@ -156,6 +158,7 @@ class BefastScoreItem {
       flag: (json['flag'] as bool?) ?? false,
       status: (json['status'] as String?) ?? 'SKIPPED',
       summary: (json['summary'] as String?) ?? '',
+      snapshot: json['snapshot'] as String?,
     );
   }
 }

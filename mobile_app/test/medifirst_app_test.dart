@@ -214,33 +214,34 @@ void main() {
     await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/befast'));
     await tester.pumpAndSettle();
 
+    Future<void> scrollAndTap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
     // Start sequential B.E.F.A.S.T. session
-    await tester.tap(find.byKey(const Key('start_befast_btn')));
-    await tester.pumpAndSettle();
+    await scrollAndTap(find.byKey(const Key('start_befast_btn')));
+    expect(find.byKey(const Key('befast_camera_viewfinder')), findsOneWidget);
     expect(find.textContaining('LANGKAH B'), findsOneWidget);
 
     // Skip B -> reach E
-    await tester.tap(find.byKey(const Key('befast_skip_btn')));
-    await tester.pumpAndSettle();
+    await scrollAndTap(find.byKey(const Key('befast_skip_btn')));
+    expect(find.byKey(const Key('befast_camera_viewfinder')), findsOneWidget);
     expect(find.textContaining('LANGKAH E'), findsOneWidget);
 
     // Check vision symptom on Step E & skip/save -> reach F
-    await tester.tap(find.byKey(const Key('vision_symptom_checkbox')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('befast_skip_btn')));
-    await tester.pumpAndSettle();
+    await scrollAndTap(find.byKey(const Key('vision_symptom_checkbox')));
+    await scrollAndTap(find.byKey(const Key('befast_skip_btn')));
 
     // Skip F, A, S -> reach Step T
-    await tester.tap(find.byKey(const Key('befast_skip_btn')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('befast_skip_btn')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('befast_skip_btn')));
-    await tester.pumpAndSettle();
+    await scrollAndTap(find.byKey(const Key('befast_skip_btn')));
+    await scrollAndTap(find.byKey(const Key('befast_skip_btn')));
+    await scrollAndTap(find.byKey(const Key('befast_skip_btn')));
 
     // Pick onset < 30 min -> Screen 12 Dual-AI Result
-    await tester.tap(find.byKey(const Key('onset_15_btn')));
-    await tester.pumpAndSettle();
+    await scrollAndTap(find.byKey(const Key('onset_15_btn')));
 
     expect(find.textContaining('GOLDEN WINDOW 4,5 JAM'), findsOneWidget);
     expect(find.text('E !'), findsOneWidget);

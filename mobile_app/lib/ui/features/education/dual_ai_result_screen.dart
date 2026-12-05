@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../domain/models/ai_models.dart';
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -153,6 +156,8 @@ class _DualAiResultScreenState extends State<DualAiResultScreen> {
                                 );
                               }).toList(),
                             ),
+                            const SizedBox(height: 10),
+                            _buildMediaPipeSnapshotsStrip(bf.scorecard),
                             const SizedBox(height: 12),
                           ],
 
@@ -277,6 +282,61 @@ class _DualAiResultScreenState extends State<DualAiResultScreen> {
                     ),
         );
       },
+    );
+  }
+  Widget _buildMediaPipeSnapshotsStrip(List<BefastScoreItem> scorecard) {
+    final snaps = scorecard
+        .where((s) => s.snapshot != null && s.snapshot!.contains('base64,'))
+        .toList();
+    if (snaps.isEmpty) return const SizedBox.shrink();
+
+    return MedifirstCard(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Bukti Visual Landmark MediaPipe AI',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: snaps.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 8),
+              itemBuilder: (context, idx) {
+                final item = snaps[idx];
+                Uint8List? bytes;
+                try {
+                  final rawB64 = item.snapshot!.split('base64,').last;
+                  bytes = base64Decode(rawB64);
+                } catch (_) {}
+                if (bytes == null) return const SizedBox.shrink();
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(
+                    children: <Widget>[
+                      Image.memory(bytes, width: 118, height: 92, fit: BoxFit.cover),
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: SeverityBadge(
+                          label: item.code,
+                          backgroundColor: item.flag
+                              ? MedifirstColors.emergencyRed
+                              : MedifirstColors.brandPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
