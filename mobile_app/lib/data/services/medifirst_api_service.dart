@@ -1,0 +1,234 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+import '../../domain/models/ai_models.dart';
+import '../../domain/models/medical_profile.dart';
+
+/// Stateless HTTP service communicating with the Hackvidia FastAPI Dual-AI backend.
+class MedifirstApiService {
+  MedifirstApiService({
+    String? baseUrl,
+    http.Client? client,
+  })  : baseUrl = (baseUrl ??
+                const String.fromEnvironment(
+                  'API_BASE_URL',
+                  defaultValue: 'http://127.0.0.1:8000',
+                ))
+            .replaceAll(RegExp(r'/+$'), ''),
+        _client = client ?? http.Client();
+
+  String baseUrl;
+  final http.Client _client;
+
+  static const Map<String, String> _jsonHeaders = <String, String>{
+    'Content-Type': 'application/json; charset=UTF-8',
+    'Accept': 'application/json',
+  };
+
+  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+
+  Map<String, dynamic> _decodeJson(http.Response res, String label) {
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    throw Exception('$label failed (HTTP ${res.statusCode}): ${res.body}');
+  }
+
+  /// POST /api/ai/holistic-assessment (AI #2 fusing AI #1 + Medical Profile + Vitals + B.E.F.A.S.T.)
+  Future<HolisticAssessmentResult> runHolisticAssessment({
+    required MedicalProfile profile,
+    double heartRateBpm = 76,
+    double spo2Pct = 98.0,
+    double wearableAnomalyScore = 0.08,
+    String? befastSessionId,
+    int? befastFlagCountOverride,
+  }) async {
+    final payload = <String, dynamic>{
+      'medical_profile': profile.toApiJson(),
+      'live_vitals': <String, dynamic>{
+        'heart_rate_bpm': heartRateBpm,
+        'spo2_pct': spo2Pct,
+        'systolic_bp': profile.baselineSystolicBp,
+        'diastolic_bp': profile.baselineDiastolicBp,
+        'wearable_anomaly_score': wearableAnomalyScore,
+      },
+      if (befastSessionId != null) 'befast_session_id': befastSessionId,
+      if (befastFlagCountOverride != null)
+        'befast_flag_count_override': befastFlagCountOverride,
+    };
+
+    final res = await _client.post(
+      _uri('/api/ai/holistic-assessment'),
+      headers: _jsonHeaders,
+      body: jsonEncode(payload),
+    );
+    return HolisticAssessmentResult.fromJson(_decodeJson(res, 'Holistic AI #2'));
+  }
+
+  /// GET /api/wearable/scenario/{scenarioId}
+  Future<WearableScenarioResult> fetchWearableScenario(String scenarioId) async {
+    final res = await _client.get(
+      _uri('/api/wearable/scenario/$scenarioId'),
+      headers: const <String, String>{'Accept': 'application/json'},
+    );
+    return WearableScenarioResult.fromJson(_decodeJson(res, 'Wearable IsolationForest'));
+  }
+
+  /// POST /api/befast/session/start
+  Future<({String sessionId, String referencePhrase})> startBefastSession({
+    String language = 'id',
+    int armDurationSec = 8,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/start'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'language': language,
+        'arm_duration_sec': armDurationSec,
+      }),
+    );
+    final data = _decodeJson(res, 'Start B.E.F.A.S.T.');
+    return (
+      sessionId: (data['session_id'] as String?) ?? '',
+      referencePhrase: (data['speech_reference_phrase'] as String?) ??
+          'Hari ini langit biru dan angin bertiup pelan di taman',
+    );
+  }
+
+  /// POST /api/befast/session/{sessionId}/step/balance
+  Future<Map<String, dynamic>> submitBalanceStep({
+    required String sessionId,
+    required bool dizzinessReported,
+    List<String> framesBase64 = const <String>[],
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/$sessionId/step/balance'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'frames_base64': framesBase64,
+        'dizziness_reported': dizzinessReported,
+      }),
+    );
+    return _decodeJson(res, 'B.E.F.A.S.T. Step B');
+  }
+
+  /// POST /api/befast/session/{sessionId}/step/eyes
+  Future<Map<String, dynamic>> submitEyesStep({
+    required String sessionId,
+    required bool visionSymptomReported,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/$sessionId/step/eyes'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'frames': const <Map<String, dynamic>>[],
+        'vision_symptom_reported': visionSymptomReported,
+      }),
+    );
+    return _decodeJson(res, 'B.E.F.A.S.T. Step E');
+  }
+
+  /// POST /api/befast/session/{sessionId}/step/face
+  Future<Map<String, dynamic>> submitFaceStep({
+    required String sessionId,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/$sessionId/step/face'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'neutral_frames_base64': const <String>[],
+        'smile_frames_base64': const <String>[],
+      }),
+    );
+    return _decodeJson(res, 'B.E.F.A.S.T. Step F');
+  }
+
+  /// POST /api/befast/session/{sessionId}/step/arms
+  Future<Map<String, dynamic>> submitArmsStep({
+    required String sessionId,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/$sessionId/step/arms'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'frames': const <Map<String, dynamic>>[],
+      }),
+    );
+    return _decodeJson(res, 'B.E.F.A.S.T. Step A');
+  }
+
+  /// POST /api/befast/session/{sessionId}/step/speech
+  Future<Map<String, dynamic>> submitSpeechStep({
+    required String sessionId,
+    String? transcript,
+    bool? companionSlurred,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/$sessionId/step/speech'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'transcript': transcript,
+        'companion_slurred': companionSlurred,
+      }),
+    );
+    return _decodeJson(res, 'B.E.F.A.S.T. Step S');
+  }
+
+  /// POST /api/befast/session/{sessionId}/finalize
+  Future<BefastSessionReport> finalizeBefastSession({
+    required String sessionId,
+    int? onsetMinutesAgo,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/befast/session/$sessionId/finalize'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'onset_minutes_ago': onsetMinutesAgo,
+      }),
+    );
+    return BefastSessionReport.fromJson(_decodeJson(res, 'Finalize B.E.F.A.S.T.'));
+  }
+
+  /// POST /api/emergency/sos
+  Future<SosDispatchResult> triggerSos({
+    required String triggerSource,
+    required String notes,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/emergency/sos'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'trigger_source': triggerSource,
+        'notes': notes,
+      }),
+    );
+    return SosDispatchResult.fromJson(_decodeJson(res, 'SOS Dispatch'));
+  }
+
+  /// GET /api/ai/models
+  Future<List<TrainedModelEntry>> fetchModelRegistry() async {
+    final res = await _client.get(
+      _uri('/api/ai/models'),
+      headers: const <String, String>{'Accept': 'application/json'},
+    );
+    return _parseModels(res, 'Model Registry');
+  }
+
+  /// POST /api/ai/models/reload
+  Future<List<TrainedModelEntry>> reloadModelRegistry() async {
+    final res = await _client.post(
+      _uri('/api/ai/models/reload'),
+      headers: _jsonHeaders,
+    );
+    return _parseModels(res, 'Model Reload');
+  }
+
+  List<TrainedModelEntry> _parseModels(http.Response res, String label) {
+    final data = _decodeJson(res, label);
+    final modelsMap = (data['models'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    return modelsMap.entries
+        .where((e) => e.value is Map<String, dynamic>)
+        .map((e) => TrainedModelEntry.fromEntry(e.key, e.value as Map<String, dynamic>))
+        .toList();
+  }
+}
