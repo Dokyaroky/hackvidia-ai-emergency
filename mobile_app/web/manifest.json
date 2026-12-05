@@ -1,11 +1,11 @@
 {
-    "name": "medifirst_mobile",
-    "short_name": "medifirst_mobile",
+    "name": "Medifirst — AI Emergency Healthcare",
+    "short_name": "Medifirst",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F8FAFC",
+    "theme_color": "#0369A1",
+    "description": "AI-Powered Medical Emergency Response, Sequential B.E.F.A.S.T. & Smartwatch Monitoring.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

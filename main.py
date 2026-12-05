@@ -49,6 +49,15 @@ from ai_service.wearable_anomaly import run_wearable_scenario
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+FLUTTER_WEB_DIR = BASE_DIR / "flutter_web"
+FLUTTER_BUILD_DIR = BASE_DIR / "mobile_app" / "build" / "web"
+
+
+def _resolve_flutter_web_dir() -> Optional[Path]:
+    for candidate in (FLUTTER_WEB_DIR, FLUTTER_BUILD_DIR):
+        if (candidate / "index.html").exists():
+            return candidate
+    return None
 
 app = FastAPI(
     title="Hackvidia 11.0 — Mobile-First Dual-AI Emergency Healthcare API",
@@ -463,17 +472,36 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
-@app.get("/")
-def serve_index() -> FileResponse:
+@app.get("/pwa")
+def serve_pwa_fallback() -> FileResponse:
+    """Serve the lightweight HTML/JS 16-screen Medifirst PWA prototype."""
     index_path = STATIC_DIR / "index.html"
     if not index_path.exists():
-        raise HTTPException(status_code=404, detail="Frontend UI not found.")
+        raise HTTPException(status_code=404, detail="PWA frontend UI not found.")
     return FileResponse(str(index_path))
 
 
 @app.get("/manifest.json")
 def serve_manifest() -> FileResponse:
+    fl_dir = _resolve_flutter_web_dir()
+    if fl_dir and (fl_dir / "manifest.json").exists():
+        return FileResponse(str(fl_dir / "manifest.json"), media_type="application/manifest+json")
     manifest_path = STATIC_DIR / "manifest.json"
     if not manifest_path.exists():
         raise HTTPException(status_code=404, detail="PWA manifest not found.")
     return FileResponse(str(manifest_path), media_type="application/manifest+json")
+
+
+_ACTIVE_FLUTTER_DIR = _resolve_flutter_web_dir()
+if _ACTIVE_FLUTTER_DIR is not None:
+    # Single-origin production mount: serves the real compiled Flutter app at `/`
+    # while preserving `/api/*`, `/docs`, `/pwa`, and `/static/*`.
+    app.mount("/", StaticFiles(directory=str(_ACTIVE_FLUTTER_DIR), html=True), name="flutter_web")
+else:
+
+    @app.get("/")
+    def serve_index() -> FileResponse:
+        index_path = STATIC_DIR / "index.html"
+        if not index_path.exists():
+            raise HTTPException(status_code=404, detail="Frontend UI not found.")
+        return FileResponse(str(index_path))

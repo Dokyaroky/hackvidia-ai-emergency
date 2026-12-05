@@ -627,10 +627,14 @@ def test_befast_session_into_ai2_holistic_fusion():
 
 
 def test_medifirst_pwa_frontend_routes():
-    """Verify the 16-screen Medifirst Mobile Prototype HTML and PWA manifest are served."""
-    r_index = client.get("/")
-    assert r_index.status_code == 200
-    html = r_index.text
+    """Verify the single-origin Flutter Web app (/), HTML PWA fallback (/pwa), and manifest are served."""
+    r_root = client.get("/")
+    assert r_root.status_code == 200
+    assert "Medifirst" in r_root.text
+
+    r_pwa = client.get("/pwa")
+    assert r_pwa.status_code == 200
+    html = r_pwa.text
     assert "Medifirst" in html
     assert 'id="screen-s01"' in html
     assert 'id="screen-s16"' in html
