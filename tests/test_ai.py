@@ -563,3 +563,83 @@ def test_ai2_holistic_medical_history_and_medication_guardrails():
     assert r_hypox.status_code == 200
     assert r_hypox.json()["triage_level"] == "CRITICAL_IMMEDIATE_SOS"
     assert r_hypox.json()["suggest_sos"] is True
+
+
+def test_befast_session_into_ai2_holistic_fusion():
+    """Verify live fusion: Sequential B.E.F.A.S.T. session -> AI #2 Holistic Condition + Medical History."""
+    start_res = client.post("/api/befast/session/start", json={"language": "id", "arm_duration_sec": 8})
+    assert start_res.status_code == 200
+    sid = start_res.json()["session_id"]
+
+    blank = np.full((180, 240, 3), 130, dtype=np.uint8)
+    ok, buf = cv2.imencode(".jpg", blank)
+    assert ok
+    frame_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+
+    # Submit Step E with acute vision symptom -> triggers E flag
+    r_e = client.post(
+        f"/api/befast/session/{sid}/step/eyes",
+        json={
+            "frames": [{"target": "center", "image_base64": frame_b64}],
+            "vision_symptom_reported": True,
+        },
+    )
+    assert r_e.status_code == 200
+    assert r_e.json()["step_result"]["flag"] is True
+
+    # Submit Step S with clean pulsed audio
+    good_wav = _synthesize_pulsed_speech_wav(duration_sec=3.5, syllable_hz=3.0)
+    r_s = client.post(
+        f"/api/befast/session/{sid}/step/speech",
+        json={
+            "wav_base64": good_wav,
+            "transcript": "Hari ini langit biru dan angin bertiup pelan di taman",
+        },
+    )
+    assert r_s.status_code == 200
+
+    # Fuse the live B.E.F.A.S.T. session directly into AI #2 Holistic Assessment
+    r_hol = client.post(
+        "/api/ai/holistic-assessment",
+        json={
+            "befast_session_id": sid,
+            "medical_profile": {
+                "age": 68,
+                "sex": "male",
+                "hypertension": True,
+                "diabetes": True,
+                "prior_stroke_or_tia": True,
+                "anticoagulants": True,
+                "insulin_or_sulfonylurea": True,
+                "drug_allergies": ["Penicillin"],
+            },
+            "live_vitals": {"heart_rate_bpm": 98, "spo2_pct": 96.0, "systolic_bp": 162, "diastolic_bp": 96},
+        },
+    )
+    assert r_hol.status_code == 200
+    hol = r_hol.json()
+    assert hol["triage_level"] == "CRITICAL_IMMEDIATE_SOS"
+    assert hol["suggest_sos"] is True
+    alert_titles = " ".join(a["title"] for a in hol["medication_and_history_alerts"])
+    assert "Antikoagulan" in alert_titles
+    assert "Hipoglikemia" in alert_titles
+    assert "Alergi" in alert_titles
+
+
+def test_medifirst_pwa_frontend_routes():
+    """Verify the 16-screen Medifirst Mobile Prototype HTML and PWA manifest are served."""
+    r_index = client.get("/")
+    assert r_index.status_code == 200
+    html = r_index.text
+    assert "Medifirst" in html
+    assert 'id="screen-s01"' in html
+    assert 'id="screen-s16"' in html
+    assert "/static/app.js" in html
+    assert "/static/styles.css" in html
+
+    r_manifest = client.get("/manifest.json")
+    assert r_manifest.status_code == 200
+    manifest = r_manifest.json()
+    assert "Medifirst" in manifest["name"]
+    assert manifest["display"] == "standalone"
+
