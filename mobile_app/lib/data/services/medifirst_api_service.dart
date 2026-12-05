@@ -267,6 +267,57 @@ class MedifirstApiService {
     return _parseModels(res, 'Model Reload');
   }
 
+  /// POST /api/melanoma/analyze
+  Future<Map<String, dynamic>> analyzeMelanomaAbcde({
+    String? imageBase64,
+    String? demoPreset,
+    double estimatedDiameterMm = 5.0,
+    bool evolvingReported = false,
+    String bodyLocation = 'Lengan / Punggung',
+  }) async {
+    final res = await _client.post(
+      _uri('/api/melanoma/analyze'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        if (imageBase64 != null) 'image_base64': imageBase64,
+        if (demoPreset != null) 'demo_preset': demoPreset,
+        'estimated_diameter_mm': estimatedDiameterMm,
+        'evolving_reported': evolvingReported,
+        'body_location': bodyLocation,
+      }),
+    );
+    return _decodeJson(res, 'Melanoma ABCDE CV');
+  }
+
+  /// GET /api/cancer/caution-quiz/questions
+  Future<Map<String, dynamic>> fetchCautionQuizCatalog() async {
+    final res = await _client.get(
+      _uri('/api/cancer/caution-quiz/questions'),
+      headers: const <String, String>{'Accept': 'application/json'},
+    );
+    return _decodeJson(res, 'C.A.U.T.I.O.N. Catalog');
+  }
+
+  /// POST /api/cancer/caution-quiz/evaluate
+  Future<Map<String, dynamic>> evaluateCautionQuiz({
+    required String mode,
+    required Map<String, int> responses,
+    double? age,
+    bool familyCancerHistory = false,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/cancer/caution-quiz/evaluate'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'mode': mode,
+        'responses': responses,
+        if (age != null) 'age': age,
+        'family_cancer_history': familyCancerHistory,
+      }),
+    );
+    return _decodeJson(res, 'C.A.U.T.I.O.N. Evaluate');
+  }
+
   List<TrainedModelEntry> _parseModels(http.Response res, String label) {
     final data = _decodeJson(res, label);
     final modelsMap = (data['models'] as Map<String, dynamic>?) ?? <String, dynamic>{};

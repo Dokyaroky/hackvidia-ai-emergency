@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -35,6 +36,7 @@ class _WebBefastMediaController implements BefastMediaController {
   web.MediaStream? _audioStream;
 
   bool _cameraActive = false;
+  String _facingMode = 'user';
   String? _statusMessage;
 
   @override
@@ -44,46 +46,106 @@ class _WebBefastMediaController implements BefastMediaController {
   String? get statusMessage => _statusMessage;
 
   @override
-  Future<bool> startCamera() async {
-    if (_cameraActive && _videoStream != null) return true;
-    try {
+  Future<bool> startCamera({String facingMode = 'user'}) async {
+    if (_cameraActive && _videoStream != null && _facingMode == facingMode) return true;
+    if (_videoStream != null) {
+      _stopStream(_videoStream);
+      _videoStream = null;
+      _cameraActive = false;
+    }
+    _facingMode = facingMode;
+    _video.style.transform = facingMode == 'environment' ? 'none' : 'scaleX(-1)';
+
+    Future<web.MediaStream> openWith(String mode) {
       final videoConstraints = <String, Object>{
         'width': <String, Object>{'ideal': 640},
         'height': <String, Object>{'ideal': 480},
-        'facingMode': 'user',
+        'facingMode': <String, Object>{'ideal': mode},
       }.jsify();
       final constraints = web.MediaStreamConstraints(
         video: videoConstraints!,
         audio: false.toJS,
       );
-      final stream = await web.window.navigator.mediaDevices.getUserMedia(constraints).toDart;
+      return web.window.navigator.mediaDevices.getUserMedia(constraints).toDart;
+    }
+
+    try {
+      web.MediaStream stream;
+      try {
+        stream = await openWith(facingMode);
+      } catch (_) {
+        // Fallback cleanly to default camera (e.g. laptop webcam without rear lens)
+        final fallbackConstraints = web.MediaStreamConstraints(
+          video: true.toJS,
+          audio: false.toJS,
+        );
+        stream = await web.window.navigator.mediaDevices.getUserMedia(fallbackConstraints).toDart;
+      }
       _videoStream = stream;
       _video.srcObject = stream;
       await _video.play().toDart;
       _cameraActive = true;
-      _statusMessage = 'Kamera aktif · MediaPipe siap memindai';
+      _statusMessage = facingMode == 'environment'
+          ? 'Kamera belakang aktif · Siap memindai lesi kulit'
+          : 'Kamera aktif · MediaPipe siap memindai';
       return true;
     } catch (e) {
       _cameraActive = false;
-      _statusMessage = 'Izin kamera tidak tersedia ($e). Anda tetap bisa lanjut dengan gejala manual.';
+      _statusMessage = 'Izin kamera tidak tersedia ($e). Anda tetap bisa unggah foto atau pakai mode demo.';
       return false;
     }
   }
 
   @override
-  String? captureJpegBase64() {
+  String? captureJpegBase64({int maxDim = 320}) {
     if (!_cameraActive || _video.videoWidth == 0 || _video.videoHeight == 0) {
       return null;
     }
-    const int targetW = 320;
-    const int targetH = 240;
+    final vw = _video.videoWidth;
+    final vh = _video.videoHeight;
+    final scale = maxDim / math.max(vw, vh);
+    final targetW = math.max(160, (vw * scale).round());
+    final targetH = math.max(160, (vh * scale).round());
     final canvas = web.HTMLCanvasElement()
       ..width = targetW
       ..height = targetH;
     final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D?;
     if (ctx == null) return null;
     ctx.drawImage(_video, 0, 0, targetW, targetH);
-    return canvas.toDataURL('image/jpeg', 0.72.toJS);
+    return canvas.toDataURL('image/jpeg', 0.80.toJS);
+  }
+
+  @override
+  Future<String?> pickImageBase64() async {
+    final completer = Completer<String?>();
+    final input = web.HTMLInputElement()
+      ..type = 'file'
+      ..accept = 'image/*';
+    input.onchange = ((web.Event _) {
+      final files = input.files;
+      if (files == null || files.length == 0) {
+        if (!completer.isCompleted) completer.complete(null);
+        return;
+      }
+      final file = files.item(0);
+      if (file == null) {
+        if (!completer.isCompleted) completer.complete(null);
+        return;
+      }
+      final reader = web.FileReader();
+      reader.onload = ((web.Event _) {
+        final res = reader.result;
+        if (!completer.isCompleted) {
+          completer.complete(res?.dartify()?.toString());
+        }
+      }).toJS;
+      reader.onerror = ((web.Event _) {
+        if (!completer.isCompleted) completer.complete(null);
+      }).toJS;
+      reader.readAsDataURL(file);
+    }).toJS;
+    input.click();
+    return completer.future;
   }
 
   @override

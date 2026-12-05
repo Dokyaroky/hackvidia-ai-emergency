@@ -212,6 +212,108 @@ MockClient _buildMockMedifirstClient() {
       });
     }
 
+    if (path == '/api/melanoma/analyze') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final isSusp = body['demo_preset'] == 'suspicious_asymmetric' || body['evolving_reported'] == true;
+      return _jsonOk(<String, dynamic>{
+        'lesion_detected': true,
+        'risk_score': isSusp ? 78 : 12,
+        'triage_level': isSusp ? 'HIGH_URGENT_DERMATOLOGIST' : 'LOW_ROUTINE_MONITORING',
+        'headline': isSusp
+            ? 'PERLU EVALUASI DOKTER KULIT SEGERA (Indikasi ABCDE Tinggi)'
+            : 'POLA VISUAL SIMETRIS / SERAGAM (Tetap Pantau Berkala)',
+        'recommended_action': 'Konsultasikan ke dokter spesialis kulit (Sp.DVE/Sp.KK).',
+        'flagged_count': isSusp ? 4 : 0,
+        'flagged_letters': isSusp ? <String>['A', 'B', 'D', 'E'] : <String>[],
+        'criteria': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'code': 'A',
+            'title': 'Asymmetry (Asimetri)',
+            'flag': isSusp,
+            'value_label': isSusp ? 'Indeks Asimetri 38%' : 'Indeks Asimetri 6%',
+            'detail': isSusp ? 'Bentuk tidak simetris.' : 'Simetris.',
+          },
+          <String, dynamic>{
+            'code': 'E',
+            'title': 'Evolving (Perubahan)',
+            'flag': isSusp,
+            'value_label': isSusp ? 'Dilaporkan Berubah' : 'Stabil',
+            'detail': 'Pantau perubahan lesi.',
+          },
+        ],
+        'annotated_image_base64': '',
+        'privacy_note': 'Zero Image Persistence: diproses sementara di RAM.',
+        'disclaimer': 'BUKAN diagnosis medis.',
+      });
+    }
+
+    if (path == '/api/cancer/caution-quiz/questions') {
+      return _jsonOk(<String, dynamic>{
+        'screening_items': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'code': 'O',
+            'acronym': 'Obvious change in a wart or mole',
+            'title': 'Perubahan Jelas pada Tahi Lalat / Kutil',
+            'question': 'Apakah ada tahi lalat yang berubah bentuk atau warna?',
+          },
+          <String, dynamic>{
+            'code': 'N',
+            'acronym': 'Nagging cough or hoarseness',
+            'title': 'Batuk Menetap atau Suara Serak Lama',
+            'question': 'Apakah ada batuk kronis >3 minggu?',
+          },
+        ],
+        'knowledge_questions': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'q_o',
+            'code': 'O',
+            'question': 'Kriteria visual apa untuk huruf O?',
+            'options': <String>['R.I.C.E.', 'Melanoma ABCDE', 'GCS'],
+          },
+        ],
+      });
+    }
+
+    if (path == '/api/cancer/caution-quiz/evaluate') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      if (body['mode'] == 'knowledge') {
+        return _jsonOk(<String, dynamic>{
+          'mode': 'knowledge',
+          'correct_count': 1,
+          'total_questions': 1,
+          'score_pct': 100,
+          'badge': 'Juara Kewaspadaan Kanker C.A.U.T.I.O.N. ⭐',
+          'breakdown': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'q_o',
+              'code': 'O',
+              'correct_option': 'Melanoma ABCDE',
+              'is_correct': true,
+              'explanation': 'Evaluasi tahi lalat menggunakan kriteria ABCDE.',
+            },
+          ],
+        });
+      }
+      return _jsonOk(<String, dynamic>{
+        'mode': 'screening',
+        'symptom_score': 52,
+        'triage_level': 'HIGH_PRIORITY_ONCOLOGY_SCREENING',
+        'headline': 'PRIORITAS EVALUASI MEDIS SEGERA (Tanda C.A.U.T.I.O.N. Menetap)',
+        'recommended_action': 'Segera konsultasi ke dokter spesialis.',
+        'flagged_count': 1,
+        'flagged_letters': <String>['O'],
+        'recommend_melanoma_scan': true,
+        'flagged_details': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'code': 'O',
+            'title': 'Perubahan Jelas pada Tahi Lalat / Kutil',
+            'specialist': 'Dokter Spesialis Kulit (Sp.DVE/Sp.KK)',
+            'guidance': 'Gunakan Kamera Melanoma ABCDE Medifirst.',
+          },
+        ],
+      });
+    }
+
     return http.Response('{"detail": "not found"}', 404);
   });
 }
@@ -389,6 +491,59 @@ void main() {
     expect(state.isAlarmRinging, isTrue);
     expect(find.textContaining('ALARM SOS MASUK'), findsOneWidget);
     expect(find.textContaining('OBAT KRITIS: Antikoagulan'), findsOneWidget);
+    state.dispose();
+  });
+
+  testWidgets('Melanoma ABCDE Camera Screening & C.A.U.T.I.O.N. Cancer Quiz flow', (WidgetTester tester) async {
+    final state = _createTestState();
+    await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/melanoma'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('melanoma_camera_viewfinder')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('melanoma_demo_suspicious_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('melanoma_demo_suspicious_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('melanoma_result_card')), findsOneWidget);
+    expect(find.textContaining('SKOR RISIKO VISUAL: 78/100'), findsOneWidget);
+    expect(find.textContaining('Asymmetry (Asimetri)'), findsOneWidget);
+
+    // Navigate directly from Melanoma result to C.A.U.T.I.O.N. Cancer Screening + Knowledge Quiz
+    await tester.ensureVisible(find.byKey(const Key('melanoma_to_caution_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('melanoma_to_caution_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('caution_O_2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('caution_O_2')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('caution_submit_screening_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('caution_submit_screening_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('caution_screening_result_card')), findsOneWidget);
+    expect(find.byKey(const Key('caution_to_melanoma_btn')), findsOneWidget);
+
+    // Switch to Knowledge Quiz tab
+    await tester.ensureVisible(find.byKey(const Key('caution_tab_knowledge')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('caution_tab_knowledge')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('know_q_o_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('know_q_o_1')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('caution_submit_knowledge_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('caution_submit_knowledge_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('caution_knowledge_result_card')), findsOneWidget);
+    expect(find.textContaining('Skor Kuis Anda: 100%'), findsOneWidget);
     state.dispose();
   });
 }

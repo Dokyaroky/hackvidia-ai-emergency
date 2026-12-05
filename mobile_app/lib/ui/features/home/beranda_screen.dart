@@ -214,6 +214,72 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 10),
+
+                  // Quick Launch Melanoma ABCDE Camera & C.A.U.T.I.O.N. Cancer Quiz
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: MedifirstCard(
+                          key: const Key('beranda_melanoma_card'),
+                          backgroundColor: MedifirstColors.warningSoft,
+                          borderColor: MedifirstColors.warningBorder,
+                          padding: const EdgeInsets.all(12),
+                          onTap: () => context.push('/melanoma'),
+                          child: const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Icon(Icons.camera_alt_rounded, color: MedifirstColors.warningAmber, size: 22),
+                              SizedBox(height: 6),
+                              Text(
+                                'Melanoma ABCDE',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: MedifirstColors.warningAmber,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Pindai kulit via kamera AI',
+                                style: TextStyle(fontSize: 11, color: MedifirstColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: MedifirstCard(
+                          key: const Key('beranda_caution_card'),
+                          backgroundColor: MedifirstColors.emergencySoft,
+                          borderColor: MedifirstColors.emergencyBorder,
+                          padding: const EdgeInsets.all(12),
+                          onTap: () => context.push('/caution-quiz'),
+                          child: const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Icon(Icons.quiz_rounded, color: MedifirstColors.emergencyRed, size: 22),
+                              SizedBox(height: 6),
+                              Text(
+                                'Kuis C.A.U.T.I.O.N.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: MedifirstColors.emergencyDarkText,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                '7 tanda bahaya kanker',
+                                style: TextStyle(fontSize: 11, color: MedifirstColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 16),
 
                   // Berita Kesehatan

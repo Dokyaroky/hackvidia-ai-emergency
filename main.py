@@ -41,9 +41,15 @@ from pydantic import BaseModel, Field
 
 from ai_service.befast import get_befast_analyzer
 from ai_service.befast_session import get_session_manager
+from ai_service.cancer_caution import (
+    evaluate_caution_knowledge_quiz,
+    evaluate_caution_screening,
+    get_caution_quiz_catalog,
+)
 from ai_service.decision_engine import CLINICAL_DISCLAIMER, create_simulated_sos_event
 from ai_service.disease_analytics import run_disease_analytics
 from ai_service.holistic_condition import run_holistic_assessment
+from ai_service.melanoma_abcde import analyze_melanoma_frame
 from ai_service.model_registry import get_model_registry
 from ai_service.wearable_anomaly import run_wearable_scenario
 
@@ -195,6 +201,21 @@ class SOSAcknowledgeRequest(BaseModel):
     responder_name: str = Field(default="dr. Nadia Putri (Nakes Terverifikasi)")
 
 
+class MelanomaAnalyzeRequest(BaseModel):
+    image_base64: Optional[str] = Field(default=None)
+    demo_preset: Optional[str] = Field(default=None)
+    estimated_diameter_mm: float = Field(default=5.0, ge=0.5, le=100.0)
+    evolving_reported: bool = Field(default=False)
+    body_location: str = Field(default="Lengan / Punggung")
+
+
+class CautionQuizEvaluateRequest(BaseModel):
+    mode: str = Field(default="screening", description="'screening' or 'knowledge'")
+    responses: Dict[str, int] = Field(default_factory=dict)
+    age: Optional[float] = Field(default=None, ge=1, le=120)
+    family_cancer_history: bool = Field(default=False)
+
+
 # ---------------------------------------------------------------------------
 # In-Memory Real-Time Cross-Device SOS Broadcast Hub
 # ---------------------------------------------------------------------------
@@ -217,13 +238,15 @@ _SOS_HUB: Dict[str, Any] = {
 def health_check() -> Dict[str, Any]:
     return {
         "status": "ok",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "modules": [
             "ai1_disease_analytics",
             "ai2_holistic_condition_fusion",
             "befast_sequential_session",
             "befast_cv_blendshapes_iris",
             "speech_dsp_analyzer",
+            "melanoma_abcde_cv",
+            "cancer_caution_quiz",
             "wearable_anomaly",
             "emergency_decision_engine",
         ],
@@ -400,6 +423,44 @@ def get_wearable_scenario(scenario_id: str) -> Dict[str, Any]:
             detail=f"Unknown scenario '{scenario_id}'. Valid options: {sorted(valid)}",
         )
     return run_wearable_scenario(scenario_id)
+
+
+# ---------------------------------------------------------------------------
+# Melanoma ABCDE Camera Screening & C.A.U.T.I.O.N. Cancer Quiz Endpoints
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/melanoma/analyze")
+def analyze_melanoma(req: MelanomaAnalyzeRequest) -> Dict[str, Any]:
+    """Run in-memory OpenCV ABCDE visual screening on a skin lesion photo or demo preset."""
+    try:
+        return analyze_melanoma_frame(
+            image_base64=req.image_base64,
+            demo_preset=req.demo_preset,
+            estimated_diameter_mm=req.estimated_diameter_mm,
+            evolving_reported=req.evolving_reported,
+            body_location=req.body_location,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/cancer/caution-quiz/questions")
+def get_caution_questions() -> Dict[str, Any]:
+    """Return C.A.U.T.I.O.N. 7-item symptom screening + 7-question cancer knowledge quiz."""
+    return get_caution_quiz_catalog()
+
+
+@app.post("/api/cancer/caution-quiz/evaluate")
+def evaluate_caution_quiz(req: CautionQuizEvaluateRequest) -> Dict[str, Any]:
+    """Evaluate C.A.U.T.I.O.N. symptom self-screening or cancer awareness knowledge quiz."""
+    if req.mode == "knowledge":
+        return evaluate_caution_knowledge_quiz(req.responses)
+    return evaluate_caution_screening(
+        responses=req.responses,
+        age=req.age,
+        family_cancer_history=req.family_cancer_history,
+    )
 
 
 @app.post("/api/emergency/sos")

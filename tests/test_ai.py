@@ -691,3 +691,90 @@ def test_realtime_sos_cross_device_hub():
     assert r_clear.json()["active"] is False
 
 
+def test_melanoma_abcde_cv_screening_api():
+    """Verify OpenCV Melanoma ABCDE segmentation, benign vs suspicious contrast, and overlay output."""
+    r_benign = client.post(
+        "/api/melanoma/analyze",
+        json={
+            "demo_preset": "benign_symmetric",
+            "estimated_diameter_mm": 3.5,
+            "evolving_reported": False,
+        },
+    )
+    assert r_benign.status_code == 200
+    b = r_benign.json()
+    assert b["lesion_detected"] is True
+    assert b["triage_level"] == "LOW_ROUTINE_MONITORING"
+    assert b["flagged_count"] == 0
+    assert b["annotated_image_base64"].startswith("data:image/jpeg;base64,")
+    assert "BUKAN diagnosis medis" in b["disclaimer"]
+
+    r_susp = client.post(
+        "/api/melanoma/analyze",
+        json={
+            "demo_preset": "suspicious_asymmetric",
+            "estimated_diameter_mm": 8.5,
+            "evolving_reported": True,
+            "body_location": "Punggung Atas",
+        },
+    )
+    assert r_susp.status_code == 200
+    s = r_susp.json()
+    assert s["lesion_detected"] is True
+    assert s["triage_level"] == "HIGH_URGENT_DERMATOLOGIST"
+    assert s["risk_score"] > b["risk_score"]
+    assert "D" in s["flagged_letters"]
+    assert "E" in s["flagged_letters"]
+    assert any(code in s["flagged_letters"] for code in ("A", "B", "C"))
+    assert len(s["criteria"]) == 5
+
+
+def test_cancer_caution_screening_and_knowledge_quiz_api():
+    """Verify C.A.U.T.I.O.N. catalog, symptom self-screening, and 7-question knowledge quiz."""
+    r_cat = client.get("/api/cancer/caution-quiz/questions")
+    assert r_cat.status_code == 200
+    cat = r_cat.json()
+    assert len(cat["screening_items"]) == 7
+    assert len(cat["knowledge_questions"]) == 7
+
+    # High-priority screening with persistent O (mole change) + U (unusual bleeding)
+    r_scr = client.post(
+        "/api/cancer/caution-quiz/evaluate",
+        json={
+            "mode": "screening",
+            "responses": {"C": 0, "A": 0, "U": 2, "T": 0, "I": 0, "O": 2, "N": 1},
+            "age": 55,
+            "family_cancer_history": True,
+        },
+    )
+    assert r_scr.status_code == 200
+    scr = r_scr.json()
+    assert scr["triage_level"] == "HIGH_PRIORITY_ONCOLOGY_SCREENING"
+    assert scr["recommend_melanoma_scan"] is True
+    assert "U" in scr["persistent_letters"]
+    assert "O" in scr["persistent_letters"]
+
+    # Perfect 7/7 knowledge quiz score
+    r_know = client.post(
+        "/api/cancer/caution-quiz/evaluate",
+        json={
+            "mode": "knowledge",
+            "responses": {
+                "q_c": 0,
+                "q_a": 1,
+                "q_u": 1,
+                "q_t": 2,
+                "q_i": 0,
+                "q_o": 1,
+                "q_n": 0,
+            },
+        },
+    )
+    assert r_know.status_code == 200
+    know = r_know.json()
+    assert know["correct_count"] == 7
+    assert know["score_pct"] == 100
+    assert len(know["breakdown"]) == 7
+
+
+

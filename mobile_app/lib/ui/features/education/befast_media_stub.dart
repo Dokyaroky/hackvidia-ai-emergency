@@ -12,10 +12,13 @@ class _StubBefastMediaController implements BefastMediaController {
       'Kamera langsung aktif di browser/perangkat fisik. Mode simulasi/gejala tetap siap digunakan.';
 
   @override
-  Future<bool> startCamera() async => false;
+  Future<bool> startCamera({String facingMode = 'user'}) async => false;
 
   @override
-  String? captureJpegBase64() => null;
+  String? captureJpegBase64({int maxDim = 320}) => null;
+
+  @override
+  Future<String?> pickImageBase64() async => null;
 
   @override
   Widget buildCameraPreview() {

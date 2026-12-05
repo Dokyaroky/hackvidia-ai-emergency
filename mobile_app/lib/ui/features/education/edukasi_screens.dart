@@ -100,6 +100,76 @@ class _EdukasiHubScreenState extends State<EdukasiHubScreen> {
               ),
               const SizedBox(height: 10),
               MedifirstCard(
+                key: const Key('launch_melanoma_card'),
+                backgroundColor: MedifirstColors.warningSoft,
+                borderColor: MedifirstColors.warningBorder,
+                onTap: () => context.push('/melanoma'),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            'Deteksi Melanoma ABCDE (Kamera AI)',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: MedifirstColors.warningAmber,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        SeverityBadge(label: 'KAMERA CV', backgroundColor: MedifirstColors.warningAmber),
+                      ],
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Analisis foto/kamera tahi lalat dengan OpenCV: Asymmetry, Border, Color, Diameter ≥6mm & Evolving.',
+                      style: TextStyle(fontSize: 12, color: MedifirstColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              MedifirstCard(
+                key: const Key('launch_caution_card'),
+                backgroundColor: MedifirstColors.emergencySoft,
+                borderColor: MedifirstColors.emergencyBorder,
+                onTap: () => context.push('/caution-quiz'),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            'Kuis Kanker C.A.U.T.I.O.N.',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: MedifirstColors.emergencyDarkText,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        SeverityBadge(label: 'KUIS + SKRINING', backgroundColor: MedifirstColors.emergencyRed),
+                      ],
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Skrining 7 tanda bahaya kanker (ACS C.A.U.T.I.O.N.) & Kuis Pemahaman interaktif 7 soal.',
+                      style: TextStyle(fontSize: 12, color: MedifirstColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              MedifirstCard(
                 onTap: () async {
                   await widget.state.setBefastAndEvaluateHolistic();
                   if (context.mounted) context.push('/hasil-ai');
@@ -108,7 +178,7 @@ class _EdukasiHubScreenState extends State<EdukasiHubScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Metode ABCDE & Analisis Holistik AI #2',
+                      'Analisis Holistik AI #2 & Riwayat Medis',
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                     ),
                     SizedBox(height: 4),

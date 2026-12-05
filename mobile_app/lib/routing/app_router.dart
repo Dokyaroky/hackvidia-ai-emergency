@@ -6,8 +6,10 @@ import '../ui/core/widgets/medifirst_scaffold.dart';
 import '../ui/features/auth/auth_screens.dart';
 import '../ui/features/community/community_screens.dart';
 import '../ui/features/education/befast_runner_screen.dart';
+import '../ui/features/education/cancer_caution_quiz_screen.dart';
 import '../ui/features/education/dual_ai_result_screen.dart';
 import '../ui/features/education/edukasi_screens.dart';
+import '../ui/features/education/melanoma_abcde_screen.dart';
 import '../ui/features/emergency/emergency_screens.dart';
 import '../ui/features/home/beranda_screen.dart';
 import '../ui/features/home/smartwatch_screen.dart';
@@ -97,6 +99,14 @@ GoRouter createMedifirstRouter(
       GoRoute(
         path: '/befast',
         builder: (context, _) => BefastRunnerScreen(state: state),
+      ),
+      GoRoute(
+        path: '/melanoma',
+        builder: (context, _) => MelanomaAbcdeScreen(state: state),
+      ),
+      GoRoute(
+        path: '/caution-quiz',
+        builder: (context, _) => CancerCautionQuizScreen(state: state),
       ),
       GoRoute(
         path: '/hasil-ai',

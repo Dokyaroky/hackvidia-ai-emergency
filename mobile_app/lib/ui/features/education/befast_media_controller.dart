@@ -7,8 +7,9 @@ abstract class BefastMediaController {
   bool get isCameraActive;
   String? get statusMessage;
 
-  Future<bool> startCamera();
-  String? captureJpegBase64();
+  Future<bool> startCamera({String facingMode = 'user'});
+  String? captureJpegBase64({int maxDim = 320});
+  Future<String?> pickImageBase64();
   Widget buildCameraPreview();
 
   /// Records mono 16 kHz PCM WAV audio for [duration] while streaming live RMS level (0..1)
