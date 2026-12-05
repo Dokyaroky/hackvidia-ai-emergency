@@ -2,7 +2,8 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PORT=7860
 
 # System libraries required by OpenCV and MediaPipe
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -20,18 +21,22 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-# Copy application source
+# Copy application source & ML training package
 COPY main.py run_befast_webcam.py ./
 COPY ai_service/ ./ai_service/
+COPY ml_training/ ./ml_training/
 COPY static/ ./static/
 COPY tests/ ./tests/
 
-# Pre-download MediaPipe .task models so container starts instantly and works offline
-RUN python -c "from ai_service.befast import ensure_models_downloaded; ensure_models_downloaded()"
+# Pre-download MediaPipe .task models AND bootstrap default trained models if not bundled
+RUN python -c "from ai_service.befast import ensure_models_downloaded; ensure_models_downloaded()" \
+    && python -m ml_training.train_disease_ai --bootstrap \
+    && python -m ml_training.train_holistic_ai --bootstrap
 
-EXPOSE 8000
+# Works out-of-the-box on Hugging Face Spaces (7860), Google Cloud Run ($PORT), and local Docker (8000)
+EXPOSE 7860 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD sh -c "curl -f http://localhost:${PORT:-7860}/api/health || exit 1"
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}"]
