@@ -1,0 +1,22 @@
+/* Colors · Mode 1 */
+:root {
+  --bg_canvas: #F8FAFC;
+  --bg_surface: #FFFFFF;
+  --border_default: #E2E8F0;
+  --brand_primary: #0284C7;
+  --brand_soft: #E0F2FE;
+  --emergency_red: #DC2626;
+  --emergency_soft: #FEE2E2;
+  --safe_green: #16A34A;
+  --safe_soft: #DCFCE7;
+  --text_muted: #64748B;
+  --text_primary: #0F172A;
+  --warning_amber: #D97706;
+  --warning_soft: #FEF3C7;
+}
+/* Radius · Mode 1 */
+:root {
+  --card: 16px;
+  --control: 12px;
+  --pill: 999px;
+}
