@@ -429,3 +429,137 @@ def test_full_sequential_befast_session_api():
     assert report["golden_window"]["remaining_minutes"] == 225
     assert len(report["scorecard"]) == 5
     assert "BUKAN alat diagnosis" in report["disclaimer"]
+
+
+# ---------------------------------------------------------------------------
+# New Dual-AI (AI #1 Disease Analytics + AI #2 Holistic Condition) Tests
+# ---------------------------------------------------------------------------
+
+
+def test_self_training_pipeline_and_model_registry_reload():
+    from ai_service.model_registry import get_model_registry
+    from ml_training.train_disease_ai import train_all_disease_models
+    from ml_training.train_holistic_ai import train_holistic_model
+
+    ai1_rep = train_all_disease_models(bootstrap=True)
+    assert ai1_rep["models"]["stroke_risk"]["roc_auc"] >= 0.70
+    assert ai1_rep["models"]["cardiac_risk"]["roc_auc"] >= 0.70
+    assert ai1_rep["models"]["befast_classifier"]["sensitivity_recall"] >= 0.90
+
+    ai2_rep = train_holistic_model(bootstrap=True)
+    assert ai2_rep["critical_class_sensitivity"] >= 0.85
+
+    r_reload = client.post("/api/ai/models/reload")
+    assert r_reload.status_code == 200
+    status = r_reload.json()
+    for key in ("stroke_risk", "cardiac_risk", "befast_classifier", "holistic_condition"):
+        assert status["models"][key]["loaded"] is True
+
+
+def test_ai1_disease_analytics_api_contrast():
+    low_res = client.post(
+        "/api/ai/disease-analytics",
+        json={
+            "profile": {"age": 23, "sex": "female", "bmi": 21.0, "smoking_status": "never"},
+            "live_vitals": {"heart_rate_bpm": 70, "spo2_pct": 99.0, "systolic_bp": 112, "diastolic_bp": 74},
+        },
+    )
+    assert low_res.status_code == 200
+    low_body = low_res.json()
+    assert low_body["diseases"]["hypertensive_screening"]["status"] == "NORMAL_RANGE"
+
+    high_res = client.post(
+        "/api/ai/disease-analytics",
+        json={
+            "profile": {
+                "age": 72,
+                "sex": "male",
+                "bmi": 31.0,
+                "hypertension": True,
+                "diabetes": True,
+                "coronary_heart_disease": True,
+                "prior_stroke_or_tia": True,
+                "avg_glucose_mg_dl": 220.0,
+                "smoking_status": "current",
+            },
+            "live_vitals": {
+                "heart_rate_bpm": 102,
+                "spo2_pct": 95.0,
+                "systolic_bp": 188,
+                "diastolic_bp": 122,
+                "acute_chest_pain": True,
+            },
+        },
+    )
+    assert high_res.status_code == 200
+    high_body = high_res.json()
+    assert high_body["diseases"]["stroke_risk"]["probability"] > low_body["diseases"]["stroke_risk"]["probability"]
+    assert high_body["diseases"]["cardiac_risk"]["probability"] > low_body["diseases"]["cardiac_risk"]["probability"]
+    assert high_body["diseases"]["hypertensive_screening"]["status"] == "HYPERTENSIVE_CRISIS"
+
+
+def test_ai2_holistic_medical_history_and_medication_guardrails():
+    # Identical mild vitals for two contrasting medical histories
+    mild_vitals = {
+        "heart_rate_bpm": 104,
+        "spo2_pct": 94.5,
+        "wearable_anomaly_score": 0.45,
+    }
+
+    r_young = client.post(
+        "/api/ai/holistic-assessment",
+        json={
+            "medical_profile": {"age": 22, "sex": "male"},
+            "live_vitals": mild_vitals,
+        },
+    )
+    assert r_young.status_code == 200
+    young = r_young.json()
+
+    r_elder = client.post(
+        "/api/ai/holistic-assessment",
+        json={
+            "medical_profile": {
+                "age": 69,
+                "sex": "male",
+                "hypertension": True,
+                "diabetes": True,
+                "atrial_fibrillation": True,
+                "prior_stroke_or_tia": True,
+                "anticoagulants": True,
+                "beta_blockers": True,
+                "insulin_or_sulfonylurea": True,
+                "drug_allergies": ["Penicillin", "Aspirin"],
+            },
+            "live_vitals": mild_vitals,
+            "befast_flag_count_override": 1,
+        },
+    )
+    assert r_elder.status_code == 200
+    elder = r_elder.json()
+
+    # Medical history + acute B.E.F.A.S.T. escalates to CRITICAL_IMMEDIATE_SOS
+    assert elder["triage_level"] == "CRITICAL_IMMEDIATE_SOS"
+    assert elder["suggest_sos"] is True
+    assert elder["triage_class_index"] > young["triage_class_index"]
+
+    # Verify medication-aware & allergy-aware clinical guardrails fired
+    alert_titles = " ".join(a["title"] for a in elder["medication_and_history_alerts"])
+    assert "Antikoagulan" in alert_titles
+    assert "Hipoglikemia" in alert_titles
+    assert "Beta-Blocker" in alert_titles
+    assert "Alergi" in alert_titles
+    assert "Penicillin" in elder["paramedic_handoff_text"]
+    assert len(elder["explainable_factors"]) >= 1
+
+    # Hard safety override: severe hypoxemia (<90%) ALWAYS forces CRITICAL_IMMEDIATE_SOS even in a healthy 22yo
+    r_hypox = client.post(
+        "/api/ai/holistic-assessment",
+        json={
+            "medical_profile": {"age": 22, "sex": "female"},
+            "live_vitals": {"heart_rate_bpm": 115, "spo2_pct": 86.0, "wearable_anomaly_score": 0.8},
+        },
+    )
+    assert r_hypox.status_code == 200
+    assert r_hypox.json()["triage_level"] == "CRITICAL_IMMEDIATE_SOS"
+    assert r_hypox.json()["suggest_sos"] is True
