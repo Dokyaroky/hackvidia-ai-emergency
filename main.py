@@ -394,3 +394,11 @@ def serve_index() -> FileResponse:
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Frontend UI not found.")
     return FileResponse(str(index_path))
+
+
+@app.get("/manifest.json")
+def serve_manifest() -> FileResponse:
+    manifest_path = STATIC_DIR / "manifest.json"
+    if not manifest_path.exists():
+        raise HTTPException(status_code=404, detail="PWA manifest not found.")
+    return FileResponse(str(manifest_path), media_type="application/manifest+json")
