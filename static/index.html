@@ -2,434 +2,816 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hackvidia 11.0 — Sequential AI B.E.F.A.S.T. & Emergency Response</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0369A1" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Medifirst — AI Emergency Response Mobile Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo-dot"></div>
-      <div>
-        <h1>AI Emergency Response Platform</h1>
-        <p class="subtitle">Hackvidia Arkavidia 11.0 · Sequential B.E.F.A.S.T. AI + Wearable Anomaly + Hybrid SOS</p>
-      </div>
+  <!-- DESKTOP DEMO PRESENTER BAR (Hidden automatically on mobile screens) -->
+  <aside id="presenterBar" class="presenter-bar">
+    <div class="presenter-left">
+      <span class="presenter-badge">MEDIFIRST LIVE PROTOTYPE</span>
+      <span class="presenter-hint">Hackvidia 11.0 · 16 FigCraft Screens · Live Dual-AI</span>
     </div>
-    <div class="topbar-actions">
-      <a href="tel:119" class="btn btn-outline">PSC 119</a>
-      <button id="globalSosBtn" class="btn btn-sos">🚨 SOS DARURAT</button>
+    <div class="presenter-controls">
+      <button class="p-btn" data-jump="s01">01 Splash</button>
+      <button class="p-btn" data-jump="s04">04 Beranda</button>
+      <button class="p-btn" data-jump="s05">05 Watch AI</button>
+      <button class="p-btn" data-jump="s11">11 B.E.F.A.S.T.</button>
+      <button class="p-btn" data-jump="s12">12 AI #1+#2</button>
+      <button class="p-btn p-btn-red" data-jump="s06">06 Pasien SOS</button>
+      <button class="p-btn p-btn-dark" data-jump="s07">07 Nakes Alert</button>
+      <button class="p-btn" id="toggleMemberQuickBtn">Plan: Member</button>
+      <button class="p-btn" id="openModelsModalBtn">AI Models</button>
+      <button class="p-btn" id="hidePresenterBtn" title="Sembunyikan untuk rekam video">✕</button>
     </div>
-  </header>
+  </aside>
+  <button id="showPresenterFab" class="show-presenter-fab hidden">Demo Bar</button>
 
-  <div class="disclaimer-banner">
-    <strong>Clinical Safety Notice:</strong> Sistem AI ini melakukan skrining motorik, mata, wajah, lengan, dan bicara berbasis
-    protokol <strong>B.E.F.A.S.T.</strong> — <strong>BUKAN alat diagnosis medis</strong>. Hasil normal tidak menyingkirkan
-    kemungkinan stroke. Tombol <strong>SOS DARURAT</strong> selalu aktif kapan saja tanpa harus menyelesaikan tes.
+  <!-- MOBILE PHONE VIEWPORT SHELL (390x844 on desktop, fullscreen on mobile) -->
+  <div class="stage-wrapper">
+    <div class="phone-shell" id="phoneShell">
+      <!-- Simulated Mobile Status Bar (Hidden on Splash) -->
+      <div id="mobileStatusBar" class="status-bar hidden">
+        <span id="statusClock">09:41</span>
+        <span class="status-right">5G · 88%</span>
+      </div>
+
+      <!-- SCREEN CONTAINER -->
+      <div class="screen-viewport" id="screenViewport">
+
+        <!-- ==================== 01 · SPLASH PAGE ==================== -->
+        <section id="screen-s01" class="screen splash-screen active">
+          <div class="splash-center">
+            <div class="splash-logo-box">
+              <div class="med-cross"></div>
+            </div>
+            <h1 class="splash-brand">Medifirst</h1>
+            <p class="splash-tagline">From Health Monitoring to Immediate Help</p>
+          </div>
+          <div class="splash-footer">
+            <div class="splash-bar-track"><div class="splash-bar-fill" id="splashBarFill"></div></div>
+            <p class="splash-note">AI Emergency Response · Hackvidia 11.0</p>
+            <button class="btn-ghost-light" id="skipSplashBtn">Masuk Sekarang →</button>
+          </div>
+        </section>
+
+        <!-- ==================== 02 · HALAMAN LOGIN ==================== -->
+        <section id="screen-s02" class="screen">
+          <div class="screen-pad">
+            <div class="logo-inline">
+              <div class="mini-logo-box"><div class="med-cross sm"></div></div>
+              <span class="brand-inline">Medifirst</span>
+            </div>
+            <h2 class="h1 mt-16">Masuk ke Akun Anda</h2>
+            <p class="muted mt-4">Akses profil medis darurat, pemantauan AI #1 & AI #2, serta tombol SOS cepat.</p>
+
+            <div class="form-stack mt-20">
+              <div class="field-group">
+                <label for="loginEmail">Email atau Nomor HP</label>
+                <input id="loginEmail" class="input" type="text" value="budi.santoso@email.com" />
+              </div>
+              <div class="field-group">
+                <label for="loginPass">Kata Sandi</label>
+                <input id="loginPass" class="input" type="password" value="medifirst2026" />
+              </div>
+              <div class="text-right">
+                <span class="link-blue" id="forgotHint">Lupa kata sandi?</span>
+              </div>
+              <button class="btn btn-primary full" id="loginSubmitBtn">Masuk</button>
+              <div class="divider-text">— atau masuk dengan —</div>
+              <button class="btn btn-secondary full" id="googleLoginBtn">Lanjutkan dengan Google / Nomor HP</button>
+            </div>
+
+            <div class="bottom-link mt-20">
+              <span>Belum punya akun?</span>
+              <button class="link-btn" data-nav="s03">Daftar & Isi Profil Medis</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 03 · REGISTER & PROFIL MEDIS DARURAT ==================== -->
+        <section id="screen-s03" class="screen">
+          <div class="screen-pad">
+            <div class="top-back-row">
+              <button class="back-btn" id="s03BackBtn">←</button>
+              <div>
+                <h2 class="h2">Profil Medis Darurat</h2>
+                <p class="caption">Digunakan AI #2 untuk triase personal & info cepat bagi penolong/IGD.</p>
+              </div>
+            </div>
+
+            <div class="card mt-12">
+              <h3 class="card-title">1. Data Pengguna & Kontak Darurat</h3>
+              <div class="field-row-2 mt-8">
+                <div class="field-group">
+                  <label>Nama Lengkap</label>
+                  <input id="profName" class="input sm" />
+                </div>
+                <div class="field-group">
+                  <label>Usia (thn)</label>
+                  <input id="profAge" class="input sm" type="number" min="1" max="120" />
+                </div>
+              </div>
+              <div class="field-row-2 mt-8">
+                <div class="field-group">
+                  <label>Gol. Darah</label>
+                  <select id="profBlood" class="input sm">
+                    <option value="O+">O+</option><option value="A+">A+</option>
+                    <option value="B+">B+</option><option value="AB+">AB+</option>
+                    <option value="O-">O-</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label>TD Baseline (mmHg)</label>
+                  <input id="profSystolic" class="input sm" type="number" min="80" max="220" />
+                </div>
+              </div>
+              <div class="field-group mt-8">
+                <label>Kontak Darurat Utama</label>
+                <input id="profContact" class="input sm" />
+              </div>
+            </div>
+
+            <div class="card mt-12">
+              <h3 class="card-title">2. Riwayat Penyakit & Obat Kritis (AI #2)</h3>
+              <p class="caption">Aktifkan kondisi & obat untuk melihat adaptasi AI #2 secara langsung:</p>
+              <div class="chip-grid mt-8" id="profileConditionChips">
+                <label class="toggle-chip"><input type="checkbox" id="cHypertension" /><span>Hipertensi</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="cDiabetes" /><span>Diabetes</span></label>
+                <label class="toggle-chip danger"><input type="checkbox" id="cPriorStroke" /><span>Riwayat Stroke/TIA</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="cAfib" /><span>Fibrilasi Atrium</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="cChd" /><span>Jantung Koroner</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="cAsthma" /><span>Asma / PPOK</span></label>
+              </div>
+              <div class="chip-grid mt-8">
+                <label class="toggle-chip warn"><input type="checkbox" id="mAnticoag" /><span>Obat: Antikoagulan</span></label>
+                <label class="toggle-chip warn"><input type="checkbox" id="mInsulin" /><span>Obat: Insulin</span></label>
+                <label class="toggle-chip warn"><input type="checkbox" id="mBetaBlocker" /><span>Obat: Beta-Blocker</span></label>
+              </div>
+              <div class="field-group mt-8">
+                <label>Alergi Obat (pisahkan koma)</label>
+                <input id="profAllergies" class="input sm" placeholder="Penicillin, Aspirin" />
+              </div>
+            </div>
+
+            <div class="card mt-12">
+              <h3 class="card-title">3. Perizinan & Privasi (UU No. 27/2022)</h3>
+              <p class="safe-text mt-4">✓ GPS · Kamera · Mikrofon · Bluetooth · Notifikasi</p>
+              <label class="consent-row mt-8">
+                <input type="checkbox" id="profConsent" checked />
+                <span>Saya setuju profil medis darurat terbatas dibagikan ke responder terverifikasi saat SOS aktif (UU PDP).</span>
+              </label>
+            </div>
+
+            <button class="btn btn-primary full mt-14" id="saveProfileBtn">Simpan Profil & Masuk Beranda</button>
+          </div>
+        </section>
+
+        <!-- ==================== 04 · HALAMAN BERANDA ==================== -->
+        <section id="screen-s04" class="screen has-nav">
+          <div class="screen-pad">
+            <div class="home-top">
+              <div>
+                <h2 class="h2" id="homeGreeting">Halo, Budi Santoso</h2>
+                <div class="watch-pill">● Smartwatch Terhubung · Baterai 84%</div>
+              </div>
+              <button class="qr-pill-btn" id="openQrFromHomeBtn">QR ID</button>
+            </div>
+
+            <!-- GIANT SOS BUTTON -->
+            <button class="giant-sos-card mt-12" id="homeGiantSosBtn">
+              <span class="giant-sos-title">SOS DARURAT</span>
+              <span class="giant-sos-sub">Siarkan alert radius 1 km + hubungi Puskesmas & PSC 119</span>
+            </button>
+
+            <!-- SMARTWATCH & AI #2 SUMMARY CARD -->
+            <div class="card clickable mt-12" data-nav="s05">
+              <div class="row-between">
+                <h3 class="card-title">Ringkasan Smartwatch & AI #2</h3>
+                <span class="link-blue">Detail →</span>
+              </div>
+              <div class="mini-vitals-grid mt-8">
+                <div class="mini-vital">
+                  <span class="mv-lbl">HEART RATE</span>
+                  <strong class="mv-val" id="homeHrVal">74 bpm</strong>
+                </div>
+                <div class="mini-vital">
+                  <span class="mv-lbl">LANGKAH</span>
+                  <strong class="mv-val">6.420</strong>
+                </div>
+                <div class="mini-vital">
+                  <span class="mv-lbl">KALORI</span>
+                  <strong class="mv-val">380 kkal</strong>
+                </div>
+              </div>
+              <div id="homeAi2StatusPill" class="ai2-inline-pill safe mt-8">
+                AI #2 Memuat kondisi profil medis...
+              </div>
+            </div>
+
+            <!-- QUICK ACTIONS -->
+            <div class="quick-grid mt-12">
+              <button class="quick-card primary" data-nav="s11">
+                <strong>Tes B.E.F.A.S.T. AI</strong>
+                <span>Cek stroke 5 tahap</span>
+              </button>
+              <button class="quick-card" id="homeQuickHolisticBtn">
+                <strong>Analisis AI #1 & #2</strong>
+                <span>Risiko + Riwayat Medis</span>
+              </button>
+            </div>
+
+            <!-- BERITA KESEHATAN -->
+            <h3 class="sec-heading mt-14">Berita Kesehatan Terbaru</h3>
+            <div class="news-list mt-8">
+              <button class="news-card" data-news="0">
+                <strong>Kenali Golden Window 4,5 Jam pada Stroke Akut</strong>
+                <span>Kemenkes RI · 4 menit baca · Panduan Darurat</span>
+              </button>
+              <button class="news-card" data-news="1">
+                <strong>Cara Kerja PSC 119 & Pertolongan Pertama Komunitas</strong>
+                <span>Medifirst Editorial · 3 menit baca</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 05 · DETAIL SMARTWATCH & AI ANOMALY ==================== -->
+        <section id="screen-s05" class="screen">
+          <div class="screen-pad">
+            <div class="top-back-row">
+              <button class="back-btn" data-nav="s04">←</button>
+              <div>
+                <h2 class="h2">Detail Smartwatch & AI</h2>
+                <p class="caption">IsolationForest · Baseline Istirahat: 72 ± 4 bpm</p>
+              </div>
+            </div>
+
+            <div class="field-group mt-10">
+              <label>Pilih Skenario Data Sintetis (Demo Live AI)</label>
+              <select id="watchScenarioSelect" class="input sm">
+                <option value="resting_tachycardia" selected>Anomali: Lonjakan HR Saat Istirahat (132 bpm)</option>
+                <option value="hypoxemia_drop">Anomali: Penurunan SpO₂ &lt; 90%</option>
+                <option value="exercise_false_alarm_test">Anti-False-Alarm: Olahraga / Berlari</option>
+                <option value="sensor_artifact_test">Anti-False-Alarm: Gangguan Sensor / Noise</option>
+                <option value="normal_baseline">Normal: Baseline Harian Stabil</option>
+              </select>
+            </div>
+
+            <div class="vital-2x2 mt-10">
+              <div class="vital-box">
+                <span class="mv-lbl">HEART RATE</span>
+                <strong class="v-big" id="wHrVal">132 bpm</strong>
+                <span class="v-sub" id="wHrSub">Memuat...</span>
+              </div>
+              <div class="vital-box">
+                <span class="mv-lbl">SPO₂ OKSIGEN</span>
+                <strong class="v-big" id="wSpo2Val">96%</strong>
+                <span class="v-sub" id="wSpo2Sub">Normal</span>
+              </div>
+              <div class="vital-box">
+                <span class="mv-lbl">JUMLAH LANGKAH</span>
+                <strong class="v-big">6.420</strong>
+                <span class="v-sub" id="wActSub">Istirahat</span>
+              </div>
+              <div class="vital-box">
+                <span class="mv-lbl">KALORI TERBAKAR</span>
+                <strong class="v-big">380 kkal</strong>
+                <span class="v-sub">Target 500 kkal</span>
+              </div>
+            </div>
+
+            <div class="card mt-10">
+              <div class="row-between">
+                <h3 class="card-title">Grafik 60 Menit Terakhir</h3>
+                <span class="pill-safe" id="wFilterBadge">Filter Aktif ✓</span>
+              </div>
+              <canvas id="watchMobileCanvas" width="322" height="128" class="mobile-canvas mt-8"></canvas>
+              <div class="metrics-mini-strip mt-8" id="wMetricsStrip">
+                Recall: — · Spec: — · FPR: — · F1: —
+              </div>
+            </div>
+
+            <div id="watchConfirmBox" class="alert-card danger mt-10">
+              <strong id="wAlertTitle">Konfirmasi Anomali Fisiologis</strong>
+              <p id="wAlertDesc" class="mt-4">Menganalisis pola baseline...</p>
+              <div class="btn-row-2 mt-10">
+                <button class="btn btn-secondary sm" id="watchSafeBtn">Saya Baik-Baik Saja</button>
+                <button class="btn btn-sos sm" id="watchTriggerSosBtn">Aktifkan SOS</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 06 · PASIEN: SOS TERAKTIVASI & PETA RUTE ==================== -->
+        <section id="screen-s06" class="screen">
+          <div class="emergency-top-banner red">
+            <div class="row-between">
+              <strong id="sosEventTitle">SOS TERAKTIVASI</strong>
+              <button class="pill-light-btn" data-nav="s04">Tutup</button>
+            </div>
+            <p id="sosEventSub">Alert disiarkan radius 1 km & ke Puskesmas / PSC 119 terdekat</p>
+          </div>
+          <div class="screen-pad">
+            <!-- Stylized Live 1 km Map -->
+            <div class="route-map-card">
+              <div class="map-radius"></div>
+              <div class="map-road-h"></div>
+              <div class="map-road-v"></div>
+              <svg class="map-route-svg" viewBox="0 0 350 190">
+                <polyline points="248,54 175,54 175,95" fill="none" stroke="#15803D" stroke-width="4" stroke-dasharray="7 5" />
+              </svg>
+              <div class="map-pin victim" title="Lokasi Pasien"></div>
+              <div class="map-pin responder1" title="dr. Nadia Putri"></div>
+              <div class="map-pin responder2" title="Bima PMI"></div>
+              <span class="map-chip">Radius 1 km · Rute Responder Aktif</span>
+            </div>
+
+            <div class="channel-strip mt-10">
+              <span class="safe-text">✓ Push 1km (3)</span>
+              <span class="safe-text">✓ SMS Keluarga (2)</span>
+              <span class="blue-text">● Puskesmas / 119</span>
+            </div>
+
+            <div class="card green-soft mt-10">
+              <span class="micro-kicker green">RESPONS DITERIMA — PENOLONG MENUJU LOKASI</span>
+              <div id="sosRespondersList" class="mt-6"></div>
+            </div>
+
+            <button class="btn btn-primary full mt-10" data-nav="s08">Buka Panduan Aksi P3K Sambil Menunggu</button>
+            <a href="tel:119" class="btn btn-sos full mt-8">HUBUNGI PSC 119 SEKARANG</a>
+            <button class="btn btn-secondary full mt-8" data-nav="s07">Demo: Lihat Tampilan Nakes / Penolong →</button>
+          </div>
+        </section>
+
+        <!-- ==================== 07 · NAKES/PENOLONG: NOTIFIKASI MASUK ==================== -->
+        <section id="screen-s07" class="screen">
+          <div class="emergency-top-banner dark">
+            <span class="micro-kicker red-soft">MODE NAKES / PENOLONG TERVERIFIKASI</span>
+            <strong class="mt-2">Notifikasi Darurat Masuk (180m)</strong>
+          </div>
+          <div class="screen-pad">
+            <div class="card red-outline">
+              <span class="micro-kicker red" id="nakesIndikasi">INDIKASI DARURAT MEDIS</span>
+              <h3 class="h3 mt-4" id="nakesLocation">Gerbang Utama Kampus Pilot (180m)</h3>
+              <p class="caption mt-4" id="nakesNotes">Estimasi jalan kaki 2 menit · Segera berikan pertolongan pertama.</p>
+            </div>
+
+            <div class="card amber-soft mt-12">
+              <span class="micro-kicker amber">PROFIL MEDIS DARURAT PASIEN (IZIN UU PDP)</span>
+              <strong class="d-block mt-6" id="nakesPatientHeader">Budi Santoso · 68 Tahun · Gol. O+</strong>
+              <ul class="med-bullet-list mt-6" id="nakesMedicalBullets"></ul>
+            </div>
+
+            <div class="card mt-12">
+              <p class="caption">Penolong hanya melakukan Aksi P3K sesuai panduan resmi dan membantu koordinasi evakuasi ke Puskesmas / PSC 119.</p>
+            </div>
+
+            <button class="btn btn-sos full mt-14" id="nakesConfirmBtn">Konfirmasi Respons & Menuju Lokasi</button>
+            <button class="btn btn-secondary full mt-8" data-nav="s04">Tidak Dapat Membantu Saat Ini</button>
+          </div>
+        </section>
+
+        <!-- ==================== 08 · MENUJU LOKASI & AKSI P3K ==================== -->
+        <section id="screen-s08" class="screen">
+          <div class="emergency-top-banner blue">
+            <span class="micro-kicker blue-soft">MENUJU LOKASI · ESTIMASI 2 MENIT (180m)</span>
+            <strong class="mt-2">Belok Kanan 80m → Gerbang Utama</strong>
+          </div>
+          <div class="screen-pad">
+            <div class="card">
+              <h3 class="card-title">Aksi P3K Terpandu (Centang Saat Dilakukan)</h3>
+              <div class="p3k-checklist mt-10">
+                <label class="p3k-item"><input type="checkbox" /><span>1. Pastikan lokasi aman & cek kesadaran/napas pasien.</span></label>
+                <label class="p3k-item"><input type="checkbox" /><span>2. Posisikan duduk bersandar atau berbaring miring (kepala +30°).</span></label>
+                <label class="p3k-item danger"><input type="checkbox" /><span>3. JANGAN beri makanan, minuman, atau obat lewat mulut!</span></label>
+                <label class="p3k-item"><input type="checkbox" /><span>4. Catat waktu awal gejala & sampaikan info obat kritis ke PSC 119.</span></label>
+              </div>
+            </div>
+
+            <div class="card blue-soft mt-12">
+              <h3 class="card-title">Emergency Timeline Report</h3>
+              <ul class="timeline-list mt-6" id="p3kTimelineList"></ul>
+            </div>
+
+            <button class="btn btn-primary full mt-14" id="p3kFinishBtn">Selesai & Serah Terima ke PSC 119</button>
+            <a href="tel:119" class="btn btn-secondary full mt-8">Telepon Ambulans PSC 119</a>
+          </div>
+        </section>
+
+        <!-- ==================== 09 · HALAMAN EDUKASI (HUB) ==================== -->
+        <section id="screen-s09" class="screen has-nav">
+          <div class="screen-pad">
+            <h2 class="h2">Edukasi & Tes Kesehatan AI</h2>
+            <p class="caption">Pilih skrining AI atau pelajari panduan pertolongan pertama.</p>
+
+            <div class="seg-control mt-12">
+              <button class="seg-btn active" id="segTesBtn">Tes Kesehatan AI</button>
+              <button class="seg-btn" id="segEduBtn">Edukasi Darurat</button>
+            </div>
+
+            <div id="eduTabTes" class="mt-12">
+              <h3 class="sec-heading">Pilih Jenis Tes Kesehatan (AI #1 & AI #2)</h3>
+              <button class="feature-card blue mt-8" data-nav="s11">
+                <div class="row-between">
+                  <strong>Tes B.E.F.A.S.T. Berurutan (AI)</strong>
+                  <span class="tag-blue">UTAMA</span>
+                </div>
+                <p>Kamera MediaPipe + Audio DSP (B → E → F → A → S → T) · ~35 detik</p>
+              </button>
+
+              <button class="feature-card mt-10" id="eduRunHolisticBtn">
+                <strong>Metode ABCDE & Analisis Holistik AI #2</strong>
+                <p>Gabungkan vital sign + riwayat penyakit, obat rutin & alergi Anda.</p>
+              </button>
+
+              <button class="feature-card mt-10" id="eduOpenModelsBtn">
+                <strong>Status Model Self-Trained (Google Colab)</strong>
+                <p>Lihat metrik ROC-AUC, Sensitivity & reload model `.joblib` Anda.</p>
+              </button>
+            </div>
+
+            <div id="eduTabTopik" class="mt-12 hidden">
+              <h3 class="sec-heading">Pilih Topik Darurat (Edukasi P3K)</h3>
+              <div class="topic-grid mt-8">
+                <button class="topic-card" data-topic="cpr">
+                  <strong>CPR / Resusitasi</strong>
+                  <span class="blue-text">Video + Kuis Member</span>
+                </button>
+                <button class="topic-card" data-topic="choking">
+                  <strong>Tersedak (Heimlich)</strong>
+                  <span>Ringkasan + Video</span>
+                </button>
+                <button class="topic-card" data-topic="fainting">
+                  <strong>Pingsan / Sinkop</strong>
+                  <span>Ringkasan + Video</span>
+                </button>
+                <button class="topic-card" data-topic="stroke">
+                  <strong>Pertolongan Stroke</strong>
+                  <span class="safe-text">Gratis untuk Semua</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 10 · TOPIK DARURAT (CPR) & MEMBERSHIP ==================== -->
+        <section id="screen-s10" class="screen">
+          <div class="screen-pad">
+            <div class="top-back-row">
+              <button class="back-btn" data-nav="s09">←</button>
+              <h2 class="h2" id="topicTitle">Topik Darurat: CPR / Resusitasi</h2>
+            </div>
+
+            <div class="video-mock-box mt-12">
+              <span class="video-badge" id="topicVideoBadge">Video Demonstrasi · 04:15</span>
+              <button class="play-circle-btn" id="topicPlayBtn">▶</button>
+              <p class="video-caption" id="topicVideoStatus">Tekan Play untuk memutar demonstrasi</p>
+            </div>
+
+            <div class="card mt-12">
+              <h3 class="card-title">Ringkasan Topik Darurat (Panduan Resmi)</h3>
+              <ol class="ol-list mt-6" id="topicSummaryList"></ol>
+            </div>
+
+            <div class="card blue-soft mt-12" id="topicMemberBox">
+              <h3 class="card-title" id="topicMemberTitle">Akses Medifirst Member</h3>
+              <p class="caption mt-4" id="topicMemberDesc"></p>
+            </div>
+
+            <button class="btn btn-primary full mt-12" id="topicPrimaryActionBtn">Kerjakan Kuis Interaktif (Member)</button>
+            <button class="btn btn-secondary full mt-8" data-nav="s16">Kelola / Upgrade Medifirst Member</button>
+          </div>
+        </section>
+
+        <!-- ==================== 11 · LANGKAH TES B.E.F.A.S.T. (LIVE AI RUNNER) ==================== -->
+        <section id="screen-s11" class="screen">
+          <div class="screen-pad">
+            <div class="row-between">
+              <div class="top-back-row">
+                <button class="back-btn" id="bfExitBtn">←</button>
+                <h2 class="h2" id="bfHeaderTitle">Tes B.E.F.A.S.T.</h2>
+              </div>
+              <button class="mini-sos-pill" id="bfTopSosBtn">SOS</button>
+            </div>
+
+            <!-- 6-Step Bar -->
+            <div class="bf-stepper mt-10" id="bfStepper">
+              <div class="bf-pill" data-bf="B">B</div>
+              <div class="bf-pill" data-bf="E">E</div>
+              <div class="bf-pill" data-bf="F">F</div>
+              <div class="bf-pill" data-bf="A">A</div>
+              <div class="bf-pill" data-bf="S">S</div>
+              <div class="bf-pill" data-bf="T">T</div>
+            </div>
+
+            <!-- Intro Setup State inside Screen 11 -->
+            <div id="bfSetupPane" class="mt-12">
+              <div class="card blue-soft">
+                <h3 class="card-title">Rangkaian 5 Tes AI Berurutan (~35 dtk)</h3>
+                <p class="caption mt-4">
+                  <strong>B</strong> Balance (5s) → <strong>E</strong> Eyes Iris (6s) → <strong>F</strong> Face Netral/Senyum (5s) →
+                  <strong>A</strong> Arms Drift → <strong>S</strong> Speech DSP (6s) → <strong>T</strong> Hasil Lengkap + AI #2.
+                </p>
+              </div>
+              <div class="field-row-2 mt-10">
+                <div class="field-group">
+                  <label>Bahasa Tes Bicara</label>
+                  <select id="bfLangSelect" class="input sm">
+                    <option value="id" selected>Bahasa Indonesia</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label>Durasi Lengan (A)</label>
+                  <select id="bfArmDurSelect" class="input sm">
+                    <option value="8" selected>8 dtk (Rek.)</option>
+                    <option value="5">5 dtk (Cepat)</option>
+                    <option value="10">10 dtk (NIHSS)</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn btn-primary full mt-14" id="bfStartSessionBtn">▶ Mulai Tes B.E.F.A.S.T. Berurutan</button>
+              <p class="safety-micro mt-8">Skrining awal AI — bukan diagnosis stroke. Tekan tombol SOS di kanan atas kapan saja.</p>
+            </div>
+
+            <!-- Active Runner Pane inside Screen 11 -->
+            <div id="bfActivePane" class="hidden mt-10">
+              <!-- Gaze Bar (Step E) -->
+              <div id="bfGazeBar" class="gaze-bar hidden">
+                <div class="gaze-lbls">
+                  <span id="gLblL">← KIRI</span><span id="gLblC">TENGAH</span><span id="gLblR">KANAN →</span>
+                </div>
+                <div class="gaze-rail"><div id="bfGazeDot" class="gaze-dot pos-center"></div></div>
+              </div>
+
+              <!-- Camera Stage (Steps B, E, F, A) -->
+              <div id="bfCamStage" class="cam-box">
+                <video id="bfVideo" autoplay playsinline muted class="cam-video"></video>
+                <canvas id="bfCanvas" class="hidden"></canvas>
+                <div class="cam-oval"></div>
+                <div id="bfPhasePill" class="cam-pill hidden">Siap</div>
+                <div id="bfNoCam" class="cam-fallback hidden">Kamera tidak aktif — tetap dapat memilih gejala atau lanjut.</div>
+              </div>
+
+              <!-- Speech Stage (Step S) -->
+              <div id="bfSpeechStage" class="speech-box hidden">
+                <span class="micro-kicker blue">BACAKAN KALIMAT INI DENGAN JELAS</span>
+                <blockquote id="bfRefPhrase" class="ref-quote">—</blockquote>
+                <canvas id="bfWaveCanvas" width="320" height="72" class="wave-canvas"></canvas>
+                <p id="bfLiveTranscript" class="caption mt-6">Menunggu rekaman suara...</p>
+              </div>
+
+              <div class="prog-track mt-8"><div id="bfProgFill" class="prog-fill" style="width:0%"></div></div>
+
+              <!-- Dynamic Instruction & Controls -->
+              <div class="card mt-10" id="bfStepCard">
+                <h3 class="card-title" id="bfStepTitle">—</h3>
+                <p class="caption mt-4" id="bfStepDesc">—</p>
+                <div id="bfSymptomExtra" class="mt-8"></div>
+              </div>
+
+              <div id="bfProcessingBanner" class="caption text-center mt-8 hidden">⏳ Memproses MediaPipe / Audio DSP...</div>
+
+              <div id="bfActionArea" class="mt-10">
+                <button class="btn btn-primary full" id="bfRunCurrentBtn">▶ Mulai Langkah Ini</button>
+                <button class="btn btn-secondary full mt-8" id="bfSkipCurrentBtn">Lewati Langkah Ini →</button>
+              </div>
+
+              <!-- Onset Selection (Before Step T) -->
+              <div id="bfOnsetPane" class="hidden mt-10">
+                <h3 class="card-title">Kapan gejala pertama kali muncul?</h3>
+                <p class="caption mt-4">Menghitung Golden Window 4,5 jam (270 menit) untuk tim IGD.</p>
+                <div class="onset-2col mt-10">
+                  <button class="btn btn-secondary sm bf-onset-btn" data-mins="15">&lt; 30 menit lalu</button>
+                  <button class="btn btn-secondary sm bf-onset-btn" data-mins="75">30 mnt – 2 jam</button>
+                  <button class="btn btn-secondary sm bf-onset-btn" data-mins="200">2 – 4,5 jam lalu</button>
+                  <button class="btn btn-secondary sm bf-onset-btn" data-mins="360">&gt; 4,5 jam lalu</button>
+                </div>
+                <button class="btn btn-primary full mt-8 bf-onset-btn" data-mins="">Tidak Ada Gejala / Lihat Hasil Lengkap →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 12 · HASIL TES B.E.F.A.S.T. + AI #1 & AI #2 ==================== -->
+        <section id="screen-s12" class="screen">
+          <div id="resVerdictBanner" class="emergency-top-banner blue">
+            <div class="row-between">
+              <strong id="resVerdictTitle">Hasil Analisis Dual-AI</strong>
+              <button class="pill-light-btn" data-nav="s04">Beranda</button>
+            </div>
+            <p id="resVerdictSub">Memuat hasil...</p>
+          </div>
+          <div class="screen-pad">
+            <!-- Golden Window (if B.E.F.A.S.T. ran) -->
+            <div id="resGoldenCard" class="card amber-soft hidden">
+              <span class="micro-kicker amber">GOLDEN WINDOW 4,5 JAM (STEP T)</span>
+              <p class="caption mt-4" id="resGoldenText"></p>
+            </div>
+
+            <!-- 5-Letter Scorecard -->
+            <div id="resBefastScoreRow" class="score-5-row mt-10 hidden"></div>
+
+            <!-- AI #2 HOLISTIC CONDITION + XAI -->
+            <div class="card mt-10">
+              <div class="row-between">
+                <h3 class="card-title">AI #2 Triase Holistik + Riwayat Medis</h3>
+                <span id="resAi2Badge" class="tag-blue">—</span>
+              </div>
+              <p class="caption mt-4" id="resAi2Headline"></p>
+              <div id="resXaiBars" class="xai-bars mt-8"></div>
+              <div id="resMedAlerts" class="mt-8"></div>
+            </div>
+
+            <!-- AI #1 DISEASE ANALYTICS -->
+            <div class="card mt-10">
+              <h3 class="card-title">AI #1 Analitik Risiko Penyakit (Self-ML)</h3>
+              <div class="disease-3-row mt-8" id="resAi1Row"></div>
+            </div>
+
+            <!-- Arm Pronator Drift Chart -->
+            <div id="resDriftCard" class="card mt-10 hidden">
+              <h3 class="card-title">Grafik Pronator Drift Lengan (0s → akhir)</h3>
+              <canvas id="resDriftCanvas" width="322" height="110" class="mobile-canvas mt-8"></canvas>
+              <p class="caption mt-4">Biru: Lengan Kiri · Merah: Lengan Kanan</p>
+            </div>
+
+            <p class="ask-sos-title mt-12">Apakah Anda ingin mengaktifkan SOS sekarang?</p>
+            <button class="btn btn-sos full mt-8" id="resTriggerSosBtn">AKTIFKAN SOS (AUTO-ISI HASIL)</button>
+            <div class="btn-row-2 mt-8">
+              <button class="btn btn-secondary sm" id="resCopyHandoffBtn">Salin Info PSC 119</button>
+              <button class="btn btn-secondary sm" id="resDownloadJsonBtn">Unduh JSON</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 13 · HALAMAN KOMUNITAS & EVENT MEDIS ==================== -->
+        <section id="screen-s13" class="screen has-nav">
+          <div class="screen-pad">
+            <h2 class="h2">Komunitas Medifirst</h2>
+            <p class="caption">Diskusi termoderasi nakes, event medis sekitar, & konsultasi dokter.</p>
+
+            <button class="consult-hero-card mt-12" data-nav="s14">
+              <strong>Butuh Konsultasi dengan Dokter?</strong>
+              <span>Chat dokter ber-STR/SIP mulai Rp 25.000 · Diskon Member</span>
+              <span class="consult-hero-pill">Buka Halaman Konsultasi →</span>
+            </button>
+
+            <div class="row-between mt-14">
+              <h3 class="sec-heading">Post Pengguna (Termoderasi)</h3>
+              <button class="link-btn" id="openNewPostBtn">+ Buat Post</button>
+            </div>
+            <div id="communityPostsList" class="mt-8"></div>
+
+            <h3 class="sec-heading mt-14">Event Medis di Sekitar Anda</h3>
+            <div class="card mt-8">
+              <strong>Donor Darah & Cek Tensi Gratis — PMI Bandung</strong>
+              <p class="caption mt-2">Minggu, 13 Des · Aula Kampus Pilot · 1,2 km dari Anda</p>
+              <a href="https://instagram.com" target="_blank" rel="noopener" class="link-blue d-block mt-6">Buka Sosial Media Penyelenggara (@pmibandung) →</a>
+            </div>
+            <div class="card mt-8">
+              <strong>Pelatihan P3K & Vaksinasi Influenza Komunitas</strong>
+              <p class="caption mt-2">Sabtu, 19 Des · Klinik Pratama · Gratis untuk Member</p>
+              <a href="https://instagram.com" target="_blank" rel="noopener" class="link-blue d-block mt-6">Daftar via Sosial Media Penyelenggara →</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 14 · HALAMAN KONSULTASI DOKTER ==================== -->
+        <section id="screen-s14" class="screen">
+          <div class="screen-pad">
+            <div class="top-back-row">
+              <button class="back-btn" data-nav="s13">←</button>
+              <div>
+                <h2 class="h2">Konsultasi dengan Dokter</h2>
+                <p class="caption">Mitra telemedisin berizin (PP 28/2024) · STR & SIP terverifikasi.</p>
+              </div>
+            </div>
+
+            <div class="filter-row mt-10" id="docFilterRow">
+              <button class="filter-pill active" data-spec="all">Semua</button>
+              <button class="filter-pill" data-spec="saraf">Saraf (Stroke)</button>
+              <button class="filter-pill" data-spec="jantung">Jantung</button>
+              <button class="filter-pill" data-spec="umum">Umum</button>
+            </div>
+
+            <div id="doctorsList" class="mt-10"></div>
+
+            <div class="card amber-soft mt-12">
+              <p class="caption"><strong>Peringatan:</strong> Untuk gejala stroke akut atau nyeri dada hebat, JANGAN menunggu chat — segera tekan SOS atau hubungi PSC 119.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 15 · HALAMAN PROFIL & AKTIVITAS ==================== -->
+        <section id="screen-s15" class="screen has-nav">
+          <div class="screen-pad">
+            <div class="card row-gap">
+              <div class="avatar-circle" id="profAvatar">BS</div>
+              <div>
+                <strong id="profDisplayName">Budi Santoso</strong>
+                <div class="blue-text sm-txt" id="profDisplayMeta">Medifirst Member · 68 thn · Gol. O+</div>
+              </div>
+            </div>
+
+            <button class="card clickable full-text mt-10" data-nav="s03">
+              <div class="row-between">
+                <strong class="card-title">Lihat / Ubah Profil Medis Darurat</strong>
+                <span class="link-blue">Ubah →</span>
+              </div>
+              <p class="caption mt-4" id="profMedSummaryTxt">—</p>
+            </button>
+
+            <div class="btn-row-2 mt-10">
+              <button class="btn btn-secondary sm" id="profOpenQrBtn">Tampilkan QR Medis</button>
+              <button class="btn btn-secondary sm" id="profOpenModelsBtn">Model AI & Metrik</button>
+            </div>
+
+            <div class="card mt-10">
+              <h3 class="card-title">Aktivitas Pengguna (Log Real-Time)</h3>
+              <ul class="activity-list mt-6" id="profActivityList"></ul>
+            </div>
+
+            <button class="card blue-soft clickable full-text mt-10" data-nav="s16">
+              <div class="row-between">
+                <strong class="card-title">Detail Membership & Pembayaran</strong>
+                <span class="link-blue">Kelola →</span>
+              </div>
+              <p class="caption mt-4" id="profMemberSummary">Aktif: Medifirst Member · QRIS / GoPay</p>
+            </button>
+
+            <button class="btn btn-logout full mt-12" id="logoutBtn">Logout dari Akun</button>
+          </div>
+        </section>
+
+        <!-- ==================== 16 · DETAIL MEMBERSHIP & PEMBAYARAN ==================== -->
+        <section id="screen-s16" class="screen">
+          <div class="screen-pad">
+            <div class="top-back-row">
+              <button class="back-btn" data-nav="s15">←</button>
+              <h2 class="h2">Membership & Pembayaran</h2>
+            </div>
+
+            <div class="plan-hero-card mt-12">
+              <span class="micro-kicker blue-soft">PLAN AKTIF SAAT INI</span>
+              <h3 id="memActivePlanName" class="mt-4">Medifirst Member (Family Plus)</h3>
+              <p id="memActivePlanSub" class="mt-2">Rp 29.000 / bulan · Berlaku hingga 05 Jan 2027</p>
+            </div>
+
+            <div class="card mt-12">
+              <h3 class="card-title">Perbandingan Paket Medifirst</h3>
+              <ul class="med-bullet-list mt-6">
+                <li><strong>Basic (Gratis):</strong> Tombol SOS, Kontak Darurat, Tes B.E.F.A.S.T. AI, Preview Video Edukasi.</li>
+                <li><strong>Medifirst Member:</strong> Video Demonstrasi Penuh, Kuis Interaktif, Pemantauan Keluarga & AI #2 Berkala.</li>
+                <li><strong>Institusi (B2B Kampus/Kantor):</strong> Dashboard Responder & Manajemen K3.</li>
+              </ul>
+            </div>
+
+            <div class="card mt-12">
+              <h3 class="card-title">Metode Pembayaran</h3>
+              <select id="paymentMethodSelect" class="input sm mt-8">
+                <option value="GoPay / QRIS Otomatis">GoPay / QRIS Otomatis (Utama)</option>
+                <option value="Virtual Account BCA">Virtual Account BCA</option>
+                <option value="OVO / Dana">OVO / Dana</option>
+                <option value="Kartu Debit / Kredit">Kartu Debit / Kredit</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary full mt-14" id="activateMemberBtn">Aktifkan Medifirst Member (Rp 29.000/bln)</button>
+            <button class="btn btn-secondary full mt-8" id="switchBasicBtn">Gunakan Paket Basic (Gratis)</button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- PERSISTENT 4-TAB BOTTOM NAVIGATION (Shown on 04, 09, 13, 15) -->
+      <nav id="bottomTabBar" class="bottom-nav hidden">
+        <button class="nav-tab active" data-tab-screen="s04"><span class="nav-dot"></span><span>Beranda</span></button>
+        <button class="nav-tab" data-tab-screen="s09"><span class="nav-dot"></span><span>Edukasi</span></button>
+        <button class="nav-tab" data-tab-screen="s13"><span class="nav-dot"></span><span>Komunitas</span></button>
+        <button class="nav-tab" data-tab-screen="s15"><span class="nav-dot"></span><span>Profil</span></button>
+      </nav>
+
+      <!-- MODAL OVERLAY INSIDE PHONE (QR ID, CPR Quiz, Doctor Chat, News, AI Models) -->
+      <div id="phoneModal" class="phone-modal hidden">
+        <div class="modal-sheet">
+          <div class="row-between">
+            <h3 id="modalTitle" class="h3">Detail</h3>
+            <button id="modalCloseBtn" class="back-btn sm">✕</button>
+          </div>
+          <div id="modalContent" class="modal-body mt-10"></div>
+        </div>
+      </div>
+
+    </div>
   </div>
-
-  <nav class="tabs">
-    <button class="tab active" data-tab="befast">1. Sequential AI B.E.F.A.S.T. Test</button>
-    <button class="tab" data-tab="wearable">2. Smartwatch Anomaly Detection</button>
-    <button class="tab" data-tab="sos">3. Hybrid SOS & Responder Dispatch</button>
-  </nav>
-
-  <main class="container">
-    <!-- ==================== TAB 1: SEQUENTIAL B.E.F.A.S.T. ==================== -->
-    <section id="tab-befast" class="tab-panel active">
-      <!-- 6-Step Progress Bar -->
-      <div class="stepper" id="seqStepper">
-        <div class="step-pill" data-step="B"><strong>1 · B</strong><span>Balance (5s)</span></div>
-        <div class="step-pill" data-step="E"><strong>2 · E</strong><span>Eyes (6s)</span></div>
-        <div class="step-pill" data-step="F"><strong>3 · F</strong><span>Face (5s)</span></div>
-        <div class="step-pill" data-step="A"><strong>4 · A</strong><span>Arms (8s)</span></div>
-        <div class="step-pill" data-step="S"><strong>5 · S</strong><span>Speech (6s)</span></div>
-        <div class="step-pill" data-step="T"><strong>6 · T</strong><span>Final Result</span></div>
-      </div>
-
-      <!-- VIEW 1: INTRO / SETUP -->
-      <div id="seqIntroView" class="card mt-16 intro-card">
-        <div class="intro-header">
-          <span class="pill-tag">NIHSS-Aligned Prehospital AI Screening</span>
-          <h2>Pemeriksaan B.E.F.A.S.T. Berurutan (B → E → F → A → S → T)</h2>
-          <p class="muted">
-            Sistem akan memandu Anda melalui <strong>5 tes AI berurutan</strong> (~35 detik total) menggunakan kamera dan mikrofon,
-            kemudian menampilkan <strong>Laporan Skrining Lengkap & Golden Window 4,5 Jam</strong> di tahap akhir (T).
-          </p>
-        </div>
-
-        <div class="sequence-preview-grid mt-16">
-          <div class="seq-mini-card">
-            <div class="seq-letter">B</div>
-            <h4>Balance (5 dtk)</h4>
-            <p>MediaPipe Pose mengukur goyangan lateral (<em>sway</em>) & kemiringan bahu.</p>
-          </div>
-          <div class="seq-mini-card">
-            <div class="seq-letter">E</div>
-            <h4>Eyes (6 dtk)</h4>
-            <p>Pelacakan iris 478-landmark (Kiri → Tengah → Kanan) & cek ptosis kelopak mata.</p>
-          </div>
-          <div class="seq-mini-card">
-            <div class="seq-letter">F</div>
-            <h4>Face (5 dtk)</h4>
-            <p>Perbandingan Netral → Senyum Lebar + 52 Neural Blendshapes (kompensasi miring).</p>
-          </div>
-          <div class="seq-mini-card">
-            <div class="seq-letter">A</div>
-            <h4>Arms (8 dtk)</h4>
-            <p>Uji tahan lengan (<em>Pronator Drift</em>) dengan regresi tren penurunan progresif.</p>
-          </div>
-          <div class="seq-mini-card">
-            <div class="seq-letter">S</div>
-            <h4>Speech (6 dtk)</h4>
-            <p>Analisis audio DSP (laju suku kata, jeda, modulasi) + akurasi pengulangan kalimat.</p>
-          </div>
-        </div>
-
-        <div class="setup-bar mt-16">
-          <div class="setup-item">
-            <label for="seqLanguage">Bahasa Tes Bicara (S)</label>
-            <select id="seqLanguage" class="select">
-              <option value="id" selected>Bahasa Indonesia</option>
-              <option value="en">English</option>
-            </select>
-          </div>
-          <div class="setup-item">
-            <label for="seqArmDuration">Durasi Uji Tahan Lengan (A)</label>
-            <select id="seqArmDuration" class="select">
-              <option value="8" selected>8 detik (Rekomendasi)</option>
-              <option value="10">10 detik (Standar Klinis NIHSS)</option>
-              <option value="5">5 detik (Demo Cepat)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="intro-actions mt-16">
-          <button id="startSequenceBtn" class="btn btn-primary btn-lg">▶ Mulai Tes B.E.F.A.S.T. Berurutan</button>
-          <p class="muted" id="permissionHint">Kamera & mikrofon akan diminta sekali di awal. Jika perangkat tidak tersedia, opsi fallback tetap disediakan.</p>
-        </div>
-      </div>
-
-      <!-- VIEW 2: ACTIVE TEST RUNNER -->
-      <div id="seqRunnerView" class="grid-2 mt-16 hidden">
-        <!-- LEFT: LIVE SENSOR STAGE -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 id="stageTitle">Kamera Pemeriksaan</h2>
-              <p class="muted" id="stageSubtitle">Posisikan wajah & tubuh bagian atas dengan pencahayaan cukup.</p>
-            </div>
-            <span id="sessionIdBadge" class="badge">Session: —</span>
-          </div>
-
-          <!-- Animated Gaze Target Track (Shown during Step E) -->
-          <div id="gazeTrackWrap" class="gaze-track-wrap hidden">
-            <div class="gaze-labels">
-              <span id="gazeLblLeft">← KIRI</span>
-              <span id="gazeLblCenter">TENGAH</span>
-              <span id="gazeLblRight">KANAN →</span>
-            </div>
-            <div class="gaze-rail">
-              <div id="gazeDot" class="gaze-dot pos-center"></div>
-            </div>
-          </div>
-
-          <div class="camera-stage" id="liveCameraStage">
-            <video id="seqVideo" autoplay playsinline muted class="live-video"></video>
-            <canvas id="seqCaptureCanvas" class="hidden"></canvas>
-            <div id="stageGuideOverlay" class="guide-overlay"></div>
-            <div id="stageStatusPill" class="camera-overlay-badge hidden">Siap</div>
-            <div id="noCamNotice" class="placeholder hidden">
-              <p>Kamera tidak aktif. Anda tetap dapat melanjutkan dengan observasi gejala atau mengunggah data uji.</p>
-            </div>
-          </div>
-
-          <!-- Audio Waveform Stage (Shown during Step S) -->
-          <div id="speechAudioStage" class="speech-stage hidden">
-            <div class="speech-phrase-box">
-              <span class="pill-tag">Bacakan Kalimat Ini Dengan Jelas</span>
-              <blockquote id="speechReferenceText" class="speech-quote">—</blockquote>
-            </div>
-            <canvas id="speechWaveCanvas" width="540" height="100"></canvas>
-            <div class="transcript-live-box">
-              <span class="muted">Transkrip Langsung (Web Speech API):</span>
-              <div id="liveTranscriptText" class="transcript-text">Menunggu rekaman suara...</div>
-            </div>
-          </div>
-
-          <div class="progress-track mt-12">
-            <div id="stepProgressFill" class="progress-fill" style="width: 0%;"></div>
-          </div>
-          <div class="stage-footer mt-12">
-            <span id="captureCounterText" class="muted">Siap memulai langkah ini.</span>
-            <button id="abortToIntroBtn" class="btn btn-outline btn-sm">Batalkan Sesi</button>
-          </div>
-        </div>
-
-        <!-- RIGHT: ACTIVE STEP INSTRUCTION & CONTROLS -->
-        <div class="card">
-          <!-- Step B Panel -->
-          <div id="runnerStep-B" class="runner-panel hidden">
-            <span class="pill-tag">Langkah 1 dari 5 · Balance</span>
-            <h2 class="mt-8">B — Uji Keseimbangan & Postur (5 Detik)</h2>
-            <p class="muted mt-8">
-              Duduk tegak tanpa bersandar atau berdiri menghadap kamera selama <strong>5 detik</strong>.
-              AI mengukur goyangan tubuh lateral (<em>sway</em>) dan kemiringan bahu melalui MediaPipe Pose.
-            </p>
-            <div class="symptom-prompt mt-16">
-              <label>Apakah pengguna merasakan pusing berputar mendadak / hampir jatuh?</label>
-              <div class="radio-row mt-8">
-                <label class="chip"><input type="radio" name="bDizziness" value="false" checked /> Tidak</label>
-                <label class="chip"><input type="radio" name="bDizziness" value="true" /> Ya, pusing / hilang keseimbangan</label>
-              </div>
-            </div>
-            <div class="runner-actions mt-16">
-              <button id="runStepBBtn" class="btn btn-primary btn-lg full-width">▶ Mulai Rekam Keseimbangan (5 dtk)</button>
-              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="B">Lewati Langkah Ini →</button>
-            </div>
-          </div>
-
-          <!-- Step E Panel -->
-          <div id="runnerStep-E" class="runner-panel hidden">
-            <span class="pill-tag">Langkah 2 dari 5 · Eyes</span>
-            <h2 class="mt-8">E — Uji Lirikan Mata & Kelopak (6 Detik)</h2>
-            <p class="muted mt-8">
-              <strong>Tahan kepala tetap diam</strong> dan ikuti titik bercahaya di atas layar hanya dengan <strong>lirikan bola mata</strong>:
-              <em>Kiri (2 dtk) → Tengah (2 dtk) → Kanan (2 dtk)</em>. AI melacak keselarasan iris dan asimetri kelopak mata (ptosis).
-            </p>
-            <div class="symptom-prompt mt-16">
-              <label>Apakah ada penglihatan kabur mendadak, berbayang (ganda), atau gelap sebagian?</label>
-              <div class="radio-row mt-8">
-                <label class="chip"><input type="radio" name="eVision" value="false" checked /> Tidak, penglihatan normal</label>
-                <label class="chip"><input type="radio" name="eVision" value="true" /> Ya, ada gangguan penglihatan</label>
-              </div>
-            </div>
-            <div class="runner-actions mt-16">
-              <button id="runStepEBtn" class="btn btn-primary btn-lg full-width">▶ Mulai Pelacakan Mata (6 dtk)</button>
-              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="E">Lewati Langkah Ini →</button>
-            </div>
-          </div>
-
-          <!-- Step F Panel -->
-          <div id="runnerStep-F" class="runner-panel hidden">
-            <span class="pill-tag">Langkah 3 dari 5 · Face</span>
-            <h2 class="mt-8">F — Uji Simetri Wajah: Netral → Senyum (5 Detik)</h2>
-            <p class="muted mt-8">
-              Tes dibagi menjadi dua fase otomatis agar simetri alami tetap diperhitungkan:
-            </p>
-            <ol class="step-bullets mt-8">
-              <li><strong>Fase 1 (2 dtk):</strong> Wajah rileks / ekspresi netral menghadap lurus ke kamera.</li>
-              <li><strong>Fase 2 (3 dtk):</strong> <strong>Tersenyum lebar & perlihatkan gigi</strong> saat instruksi berubah!</li>
-            </ol>
-            <div class="runner-actions mt-16">
-              <button id="runStepFBtn" class="btn btn-primary btn-lg full-width">▶ Mulai Tes Wajah 2-Fase (5 dtk)</button>
-              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="F">Lewati Langkah Ini →</button>
-            </div>
-          </div>
-
-          <!-- Step A Panel -->
-          <div id="runnerStep-A" class="runner-panel hidden">
-            <span class="pill-tag">Langkah 4 dari 5 · Arms</span>
-            <h2 class="mt-8">A — Uji Pronator Drift Lengan (<span id="armDurLabel">8</span> Detik)</h2>
-            <p class="muted mt-8">
-              Mundur sedikit agar bahu, siku, dan kedua pergelangan tangan terlihat. Angkat <strong>kedua lengan lurus ke depan setinggi bahu</strong>
-              dan tahan stabil hingga hitungan selesai. AI memantau perbedaan ketinggian & penurunan progresif (<em>drift</em>).
-            </p>
-            <div class="runner-actions mt-16">
-              <button id="runStepABtn" class="btn btn-primary btn-lg full-width">▶ Mulai Uji Tahan Lengan (<span id="armDurBtnLabel">8</span> dtk)</button>
-              <button class="btn btn-outline full-width mt-8 skip-step-btn" data-skip="A">Lewati Langkah Ini →</button>
-            </div>
-          </div>
-
-          <!-- Step S Panel -->
-          <div id="runnerStep-S" class="runner-panel hidden">
-            <span class="pill-tag">Langkah 5 dari 5 · Speech</span>
-            <h2 class="mt-8">S — Uji Bicara & Kelancaran Artikulasi (6 Detik)</h2>
-            <p class="muted mt-8">
-              Tekan tombol rekam, lalu bacakan kalimat di sebelah kiri dengan suara normal dan jelas.
-              AI menganalisis audio WAV (laju suku kata, jeda, kejelasan modulasi) serta akurasi kata.
-            </p>
-            <div class="symptom-prompt mt-16">
-              <label>Observasi Pendamping / Pengguna (opsional):</label>
-              <div class="radio-row mt-8">
-                <label class="chip"><input type="radio" name="sCompanion" value="auto" checked /> Biarkan AI Menilai</label>
-                <label class="chip"><input type="radio" name="sCompanion" value="false" /> Bicara Jelas</label>
-                <label class="chip"><input type="radio" name="sCompanion" value="true" /> Pelo / Sulit Dimengerti</label>
-              </div>
-            </div>
-            <div class="runner-actions mt-16">
-              <button id="runStepSBtn" class="btn btn-primary btn-lg full-width">🎙 Mulai Rekam Suara (6 dtk)</button>
-              <button id="manualFinishSpeechBtn" class="btn btn-outline full-width mt-8">Lanjut Tanpa Mikrofon →</button>
-            </div>
-          </div>
-
-          <!-- Step Onset Prompt (Before Finalizing Step T) -->
-          <div id="runnerStep-ONSET" class="runner-panel hidden">
-            <span class="pill-tag">Tahap Akhir · Time of Onset</span>
-            <h2 class="mt-8">T — Kapan Gejala Pertama Kali Muncul?</h2>
-            <p class="muted mt-8">
-              Informasi waktu sangat krusial untuk dokter IGD (batas <strong>Golden Window 4,5 jam</strong> penanganan trombolisis stroke).
-            </p>
-            <div class="onset-grid mt-16">
-              <button class="btn btn-secondary onset-choice" data-mins="15">Baru saja (&lt; 30 menit)</button>
-              <button class="btn btn-secondary onset-choice" data-mins="75">30 menit – 2 jam lalu</button>
-              <button class="btn btn-secondary onset-choice" data-mins="200">2 – 4,5 jam lalu</button>
-              <button class="btn btn-secondary onset-choice" data-mins="360">Lebih dari 4,5 jam lalu</button>
-              <button class="btn btn-primary onset-choice full-span" data-mins="">Tidak Ada Gejala / Waktu Tidak Diketahui → Lihat Hasil Lengkap</button>
-            </div>
-          </div>
-
-          <div id="stepProcessingBox" class="decision-box neutral mt-16 hidden">
-            <h3>⏳ Memproses Data AI...</h3>
-            <p id="stepProcessingMsg">Menganalisis frame MediaPipe / audio DSP di server.</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- VIEW 3: STEP T — FINAL COMPREHENSIVE REPORT -->
-      <div id="seqResultView" class="hidden mt-16">
-        <div id="finalVerdictBanner" class="decision-box neutral">
-          <h2 id="finalVerdictTitle">Hasil Akhir B.E.F.A.S.T.</h2>
-          <p id="finalVerdictAction" class="mt-8"></p>
-        </div>
-
-        <div class="grid-2 mt-16">
-          <div class="card">
-            <h3>⏱ Golden Window & Waktu Pemeriksaan (T)</h3>
-            <p id="goldenWindowText" class="mt-8"></p>
-            <div class="guidance-box mt-12">
-              <h4>Langkah Pertolongan Pertama & Keselamatan</h4>
-              <ul id="finalFirstAidList"></ul>
-            </div>
-            <div class="controls-row mt-16">
-              <button id="finalSosBtn" class="btn btn-sos">🚨 Aktifkan Hybrid SOS (Auto-Isi Hasil)</button>
-              <button id="copyHandoffBtn" class="btn btn-outline">📋 Salin Ringkasan PSC 119</button>
-              <button id="downloadReportBtn" class="btn btn-outline">⬇ Unduh JSON</button>
-              <button id="restartSequenceBtn" class="btn btn-secondary">↻ Ulangi Tes Baru</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>📈 Grafik Pronator Drift Lengan (Step A)</h3>
-            <p class="muted">Ketinggian pergelangan tangan kiri vs kanan terhadap bahu sepanjang durasi tahan.</p>
-            <div class="chart-wrap mt-12">
-              <canvas id="armDriftChart" width="520" height="200"></canvas>
-            </div>
-            <div class="chart-legend">
-              <span><i class="dot dot-hr"></i> Lengan Kiri</span>
-              <span><i class="dot dot-ex"></i> Lengan Kanan</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 5-Letter Scorecard -->
-        <h3 class="mt-16" style="margin-bottom: 10px;">Rincian Hasil Per Tes (B · E · F · A · S)</h3>
-        <div id="finalScorecardGrid" class="scorecard-grid"></div>
-
-        <!-- Visual Evidence Snapshots -->
-        <div id="snapshotsSection" class="card mt-16 hidden">
-          <h3>Bukti Visual Overlay MediaPipe</h3>
-          <div id="snapshotsGrid" class="snapshots-grid mt-12"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 2: WEARABLE ANOMALY ==================== -->
-    <section id="tab-wearable" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Personalized Wearable Anomaly Detection</h2>
-            <p class="muted">Scikit-learn IsolationForest + Context-Aware False-Alarm Filter (Data Sintetis untuk Demo)</p>
-          </div>
-          <div class="controls-row">
-            <select id="scenarioSelect" class="select">
-              <option value="resting_tachycardia" selected>Lonjakan HR Saat Istirahat (Anomali)</option>
-              <option value="hypoxemia_drop">Penurunan SpO₂ &lt;90% (Anomali)</option>
-              <option value="exercise_false_alarm_test">Uji Anti-False-Alarm: Berlari / Olahraga</option>
-              <option value="sensor_artifact_test">Uji Gangguan Sensor (Motion Artifact)</option>
-              <option value="normal_baseline">Baseline Harian Normal</option>
-            </select>
-            <button id="runScenarioBtn" class="btn btn-primary">Jalankan Simulasi AI</button>
-          </div>
-        </div>
-
-        <div id="wearableEscalationBox" class="decision-box neutral mt-12">
-          <h3>Pilih Skenario & Jalankan Simulasi</h3>
-          <p>Sistem akan menampilkan grafik HR, SpO₂, aktivitas, status anomali, serta metrik evaluasi model.</p>
-        </div>
-
-        <div class="chart-wrap">
-          <canvas id="wearableChart" width="1080" height="300"></canvas>
-        </div>
-        <div class="chart-legend">
-          <span><i class="dot dot-hr"></i> Heart Rate (bpm)</span>
-          <span><i class="dot dot-spo2"></i> SpO₂ (%)</span>
-          <span><i class="dot dot-act"></i> Activity (steps/min)</span>
-          <span><i class="dot dot-alert"></i> AI Anomaly Alert</span>
-          <span><i class="dot dot-ex"></i> Exercise Suppressed (Normal)</span>
-          <span><i class="dot dot-noise"></i> Poor Signal Filtered</span>
-        </div>
-
-        <div class="metrics-grid-4 mt-16">
-          <div class="metric-card">
-            <div class="metric-label">Sensitivity (Recall)</div>
-            <div id="mRecall" class="metric-value">—</div>
-            <div class="metric-sub">Deteksi anomali positif</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">Specificity</div>
-            <div id="mSpec" class="metric-value">—</div>
-            <div class="metric-sub">Ketepatan kondisi normal</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">False Positive Rate</div>
-            <div id="mFpr" class="metric-value">—</div>
-            <div class="metric-sub">Tingkat alarm palsu</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">F1-Score</div>
-            <div id="mF1" class="metric-value">—</div>
-            <div class="metric-sub">Keseimbangan Precision & Recall</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 3: HYBRID SOS ==================== -->
-    <section id="tab-sos" class="tab-panel">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Simulasi Hybrid Emergency Alert (Radius 1 km)</h2>
-          <p class="muted">
-            Primary: Internet + GPS + FCM Push · Fallback: SMS Kontak Darurat + BLE Beacon (Eksperimental) · Parallel: PSC 119.
-          </p>
-          <div class="form-group">
-            <label for="sosLocation">Lokasi Pilot</label>
-            <input id="sosLocation" class="input" value="Kawasan Kampus Pilot (Bandung)" />
-          </div>
-          <div class="form-group">
-            <label for="sosNotes">Ringkasan Kondisi / Catatan</label>
-            <textarea id="sosNotes" class="input" rows="3">Indikasi B.E.F.A.S.T. terdeteksi saat pemeriksaan awal.</textarea>
-          </div>
-          <button id="triggerSosTabBtn" class="btn btn-sos full-width">🚨 Kirim Hybrid Emergency SOS</button>
-
-          <div id="sosTimelineBox" class="guidance-box mt-16 hidden">
-            <h4>Emergency Timeline Report</h4>
-            <ul id="sosTimelineList"></ul>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Responder Terverifikasi Terdekat (&lt; 1 km)</h2>
-          <div id="sosStatusSummary" class="decision-box neutral">
-            <h3>Siaga</h3>
-            <p>Belum ada event SOS aktif. Tekan tombol SOS untuk melihat simulasi dispatch responder.</p>
-          </div>
-          <div id="respondersList" class="responders-list mt-12"></div>
-        </div>
-      </div>
-    </section>
-  </main>
 
   <script src="/static/app.js"></script>
 </body>
