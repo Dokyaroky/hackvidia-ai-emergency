@@ -1,14 +1,17 @@
-"""FastAPI Server for Hackvidia 11.0 AI Emergency Response Prototype.
+"""FastAPI Server for Hackvidia 11.0 Mobile-First Dual-AI Emergency Platform.
 
 Serves:
 - Interactive Web Demo UI (static/index.html)
+- AI #1 — Disease & Symptom Analytics:
+    POST /api/ai/disease-analytics
+- AI #2 — Overall Patient Condition & Medical-History Fusion:
+    POST /api/ai/holistic-assessment
+- Self-Trained Model Registry & Hot-Reload:
+    GET  /api/ai/models
+    POST /api/ai/models/reload
 - Sequential B.E.F.A.S.T. Screening Session API:
     POST /api/befast/session/start
-    POST /api/befast/session/{session_id}/step/balance
-    POST /api/befast/session/{session_id}/step/eyes
-    POST /api/befast/session/{session_id}/step/face
-    POST /api/befast/session/{session_id}/step/arms
-    POST /api/befast/session/{session_id}/step/speech
+    POST /api/befast/session/{session_id}/step/{balance|eyes|face|arms|speech}
     POST /api/befast/session/{session_id}/finalize
 - Single-Frame B.E.F.A.S.T. API (backward compatible):
     POST /api/befast/analyze-frame
@@ -37,18 +40,21 @@ from pydantic import BaseModel, Field
 from ai_service.befast import get_befast_analyzer
 from ai_service.befast_session import get_session_manager
 from ai_service.decision_engine import CLINICAL_DISCLAIMER, create_simulated_sos_event
+from ai_service.disease_analytics import run_disease_analytics
+from ai_service.holistic_condition import run_holistic_assessment
+from ai_service.model_registry import get_model_registry
 from ai_service.wearable_anomaly import run_wearable_scenario
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
 app = FastAPI(
-    title="Hackvidia 11.0 — AI Emergency Response Prototype",
+    title="Hackvidia 11.0 — Mobile-First Dual-AI Emergency Healthcare API",
     description=(
-        "Full Sequential AI B.E.F.A.S.T. Screening (MediaPipe Face+Iris+Blendshapes, Pose Drift, Audio Speech DSP) & "
-        "Personalized Wearable Anomaly Detection (IsolationForest + Context Filter)."
+        "AI #1 (Disease & B.E.F.A.S.T. Analytics) + AI #2 (Overall Condition & Medical-History Fusion) "
+        "+ Sequential B.E.F.A.S.T. CV/Speech + Wearable Anomaly Detection."
     ),
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -60,12 +66,62 @@ app.add_middleware(
 
 
 # ---------------------------------------------------------------------------
-# Request Schemas
+# Mobile-Ready Request Schemas
 # ---------------------------------------------------------------------------
 
 
+class MedicalProfileSchema(BaseModel):
+    age: float = Field(default=35, ge=1, le=120)
+    sex: str = Field(default="male")
+    bmi: float = Field(default=23.5, ge=10, le=70)
+    avg_glucose_mg_dl: Optional[float] = None
+    cholesterol_mg_dl: float = Field(default=190.0)
+    baseline_resting_hr: Optional[float] = None
+    baseline_systolic_bp: float = Field(default=120.0)
+    baseline_diastolic_bp: float = Field(default=80.0)
+    smoking_status: str = Field(default="never")
+    # Longitudinal medical conditions
+    hypertension: bool = False
+    diabetes: bool = False
+    atrial_fibrillation: bool = False
+    coronary_heart_disease: bool = False
+    prior_stroke_or_tia: bool = False
+    asthma_copd: bool = False
+    # Active medications
+    anticoagulants: bool = False
+    antiplatelets: bool = False
+    beta_blockers: bool = False
+    insulin_or_sulfonylurea: bool = False
+    # Allergies
+    drug_allergies: List[str] = Field(default_factory=list)
+
+
+class LiveVitalsSchema(BaseModel):
+    heart_rate_bpm: Optional[float] = None
+    spo2_pct: float = Field(default=98.0, ge=50, le=100)
+    systolic_bp: Optional[float] = None
+    diastolic_bp: Optional[float] = None
+    wearable_anomaly_score: float = Field(default=0.05, ge=0.0, le=1.0)
+    acute_chest_pain: bool = False
+    acute_shortness_breath: bool = False
+
+
+class DiseaseAnalyticsRequest(BaseModel):
+    profile: MedicalProfileSchema
+    live_vitals: Optional[LiveVitalsSchema] = None
+    befast_features: Optional[Dict[str, float]] = None
+
+
+class HolisticAssessmentRequest(BaseModel):
+    medical_profile: MedicalProfileSchema
+    live_vitals: Optional[LiveVitalsSchema] = None
+    befast_session_id: Optional[str] = None
+    befast_features: Optional[Dict[str, float]] = None
+    befast_flag_count_override: Optional[int] = Field(default=None, ge=0, le=5)
+
+
 class FrameRequest(BaseModel):
-    image_base64: str = Field(..., description="Base64-encoded JPEG/PNG image (with or without data URI prefix)")
+    image_base64: str = Field(..., description="Base64-encoded JPEG/PNG image")
     mode: str = Field(default="both", pattern="^(face|arms|both)$")
     manual_symptoms: Optional[Dict[str, bool]] = Field(default=None)
     return_annotated: bool = True
@@ -124,7 +180,7 @@ class SOSRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Endpoints
+# Health & Model Registry Endpoints
 # ---------------------------------------------------------------------------
 
 
@@ -132,8 +188,10 @@ class SOSRequest(BaseModel):
 def health_check() -> Dict[str, Any]:
     return {
         "status": "ok",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "modules": [
+            "ai1_disease_analytics",
+            "ai2_holistic_condition_fusion",
             "befast_sequential_session",
             "befast_cv_blendshapes_iris",
             "speech_dsp_analyzer",
@@ -142,6 +200,49 @@ def health_check() -> Dict[str, Any]:
         ],
         "disclaimer": CLINICAL_DISCLAIMER,
     }
+
+
+@app.get("/api/ai/models")
+def list_trained_models() -> Dict[str, Any]:
+    return get_model_registry().status()
+
+
+@app.post("/api/ai/models/reload")
+def reload_trained_models() -> Dict[str, Any]:
+    return get_model_registry().reload()
+
+
+# ---------------------------------------------------------------------------
+# Dual-AI Endpoints (AI #1 & AI #2)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/ai/disease-analytics")
+def api_disease_analytics(req: DiseaseAnalyticsRequest) -> Dict[str, Any]:
+    return run_disease_analytics(
+        profile=req.profile.model_dump(exclude_none=True),
+        live_vitals=req.live_vitals.model_dump(exclude_none=True) if req.live_vitals else None,
+        befast_features=req.befast_features,
+    )
+
+
+@app.post("/api/ai/holistic-assessment")
+def api_holistic_assessment(req: HolisticAssessmentRequest) -> Dict[str, Any]:
+    try:
+        return run_holistic_assessment(
+            medical_profile=req.medical_profile.model_dump(exclude_none=True),
+            live_vitals=req.live_vitals.model_dump(exclude_none=True) if req.live_vitals else None,
+            befast_session_id=req.befast_session_id,
+            befast_features=req.befast_features,
+            befast_flag_count_override=req.befast_flag_count_override,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Sequential B.E.F.A.S.T. Session Endpoints
+# ---------------------------------------------------------------------------
 
 
 @app.post("/api/befast/session/start")
