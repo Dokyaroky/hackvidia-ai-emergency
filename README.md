@@ -12,7 +12,12 @@ Prototype AI untuk tahap Preliminary Hackvidia 11.0 yang mengimplementasikan **r
 2. **Personalized Wearable Anomaly Detection** (`ai_service/wearable_anomaly.py`)
    - **Scikit-learn IsolationForest** + baseline personal + *context-aware false-alarm filter* (menekan alarm palsu saat olahraga intens & kualitas sinyal sensor rendah).
    - 5 skenario data sintetis + metrik evaluasi (Sensitivity/Recall, Specificity, Precision, FPR, FNR, F1-Score).
-3. **Clinical Safety & Hybrid Emergency Decision Engine** (`ai_service/decision_engine.py`)
+3. **Dual-AI Engines (Self-Trainable di Google Colab / Laptop)**
+   - **AI #1 — Disease & Acute Symptom Analytics** (`ai_service/disease_analytics.py`, `POST /api/ai/disease-analytics`): Risiko Stroke, Kardiovaskular, Krisis Hipertensi, dan Classifier B.E.F.A.S.T. berbasis `.joblib` yang dapat dilatih sendiri.
+   - **AI #2 — Overall Patient Condition & Medical-History Fusion** (`ai_service/holistic_condition.py`, `POST /api/ai/holistic-assessment`): Menggabungkan hasil AI #1 + vital sign + **riwayat medis, obat rutin (antikoagulan, beta-blocker, insulin), dan alergi** untuk menghasilkan triase holistik yang *explainable* dan peringatan klinis khusus IGD/PSC 119.
+   - **Tutorial & Google Colab Gratis:** Lihat [docs/AI_TRAINING_TUTORIAL.md](docs/AI_TRAINING_TUTORIAL.md) atau buka langsung notebook Colab:
+     `https://colab.research.google.com/github/Dokyaroky/hackvidia-ai-emergency/blob/main/notebooks/Hackvidia_Dual_AI_Training_Colab.ipynb`
+4. **Clinical Safety & Hybrid Emergency Decision Engine** (`ai_service/decision_engine.py`)
    - Tidak pernah mengklaim diagnosis klinis atau "bebas stroke".
    - Tombol **Manual SOS** selalu tersedia kapan saja tanpa menunggu tes selesai, lengkap dengan simulasi dispatch responder terverifikasi (<1 km), SMS fallback, dan akses **PSC 119**.
 
