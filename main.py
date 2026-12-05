@@ -26,6 +26,8 @@ Serves:
 from __future__ import annotations
 
 import base64
+import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -177,6 +179,24 @@ class SOSRequest(BaseModel):
     lng: float = Field(default=107.6107)
     location_label: str = Field(default="Kawasan Kampus Pilot (Bandung)")
     notes: str = Field(default="")
+    patient_summary: Optional[Dict[str, Any]] = Field(default=None)
+
+
+class SOSAcknowledgeRequest(BaseModel):
+    responder_name: str = Field(default="dr. Nadia Putri (Nakes Terverifikasi)")
+
+
+# ---------------------------------------------------------------------------
+# In-Memory Real-Time Cross-Device SOS Broadcast Hub
+# ---------------------------------------------------------------------------
+_SOS_LOCK = threading.Lock()
+_SOS_HUB: Dict[str, Any] = {
+    "active": False,
+    "seq": 0,
+    "acknowledged": False,
+    "acknowledged_by": None,
+    "event": None,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -375,13 +395,68 @@ def get_wearable_scenario(scenario_id: str) -> Dict[str, Any]:
 
 @app.post("/api/emergency/sos")
 def trigger_sos(req: SOSRequest) -> Dict[str, Any]:
-    return create_simulated_sos_event(
+    event = create_simulated_sos_event(
         trigger_source=req.trigger_source,
         lat=req.lat,
         lng=req.lng,
         location_label=req.location_label,
         notes=req.notes,
     )
+    if req.patient_summary is not None:
+        event["patient_summary"] = req.patient_summary
+    with _SOS_LOCK:
+        _SOS_HUB["seq"] += 1
+        _SOS_HUB["active"] = True
+        _SOS_HUB["acknowledged"] = False
+        _SOS_HUB["acknowledged_by"] = None
+        event["broadcast_seq"] = _SOS_HUB["seq"]
+        _SOS_HUB["event"] = event
+    return event
+
+
+@app.get("/api/emergency/sos/active")
+def get_active_sos() -> Dict[str, Any]:
+    with _SOS_LOCK:
+        return {
+            "active": _SOS_HUB["active"],
+            "seq": _SOS_HUB["seq"],
+            "acknowledged": _SOS_HUB["acknowledged"],
+            "acknowledged_by": _SOS_HUB["acknowledged_by"],
+            "event": _SOS_HUB["event"],
+        }
+
+
+@app.post("/api/emergency/sos/acknowledge")
+def acknowledge_active_sos(req: SOSAcknowledgeRequest) -> Dict[str, Any]:
+    with _SOS_LOCK:
+        if not _SOS_HUB["active"] or _SOS_HUB["event"] is None:
+            return {"active": False, "acknowledged": False, "event": None}
+        _SOS_HUB["acknowledged"] = True
+        _SOS_HUB["acknowledged_by"] = req.responder_name
+        now_str = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+        _SOS_HUB["event"]["timeline"].append(
+            {
+                "time": now_str,
+                "event": f"KONFIRMASI REAL-TIME: {req.responder_name} menerima SOS & menuju lokasi!",
+            }
+        )
+        return {
+            "active": True,
+            "seq": _SOS_HUB["seq"],
+            "acknowledged": True,
+            "acknowledged_by": req.responder_name,
+            "event": _SOS_HUB["event"],
+        }
+
+
+@app.post("/api/emergency/sos/clear")
+def clear_active_sos() -> Dict[str, Any]:
+    with _SOS_LOCK:
+        _SOS_HUB["active"] = False
+        _SOS_HUB["acknowledged"] = False
+        _SOS_HUB["acknowledged_by"] = None
+        _SOS_HUB["event"] = None
+        return {"active": False, "seq": _SOS_HUB["seq"]}
 
 
 if STATIC_DIR.exists():

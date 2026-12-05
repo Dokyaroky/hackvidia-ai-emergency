@@ -148,6 +148,7 @@ MockClient _buildMockMedifirstClient() {
       return _jsonOk(<String, dynamic>{
         'event_id': 'SOS-MOCK01',
         'status': 'ACTIVE_DISPATCH',
+        'broadcast_seq': 1,
         'trigger_source': 'Eskalasi Hasil Dual-AI Flutter',
         'location': <String, dynamic>{'label': 'Kawasan Kampus Pilot (Bandung)'},
         'notes': 'CRITICAL_IMMEDIATE_SOS · B.E.F.A.S.T. E',
@@ -163,6 +164,41 @@ MockClient _buildMockMedifirstClient() {
           <String, dynamic>{'time': '09:41', 'event': 'Emergency SOS diaktifkan'},
         ],
       });
+    }
+
+    if (path == '/api/emergency/sos/active') {
+      return _jsonOk(<String, dynamic>{
+        'active': false,
+        'seq': 0,
+        'acknowledged': false,
+        'event': null,
+      });
+    }
+
+    if (path == '/api/emergency/sos/acknowledge') {
+      return _jsonOk(<String, dynamic>{
+        'active': true,
+        'seq': 1,
+        'acknowledged': true,
+        'acknowledged_by': 'dr. Nadia Putri (Nakes Terverifikasi)',
+        'event': <String, dynamic>{
+          'event_id': 'SOS-MOCK01',
+          'status': 'ACTIVE_DISPATCH',
+          'broadcast_seq': 1,
+          'trigger_source': 'Eskalasi Hasil Dual-AI Flutter',
+          'location': <String, dynamic>{'label': 'Kawasan Kampus Pilot (Bandung)'},
+          'notes': 'CRITICAL_IMMEDIATE_SOS · B.E.F.A.S.T. E',
+          'nearby_responders': <Map<String, dynamic>>[],
+          'timeline': <Map<String, dynamic>>[
+            <String, dynamic>{'time': '09:41', 'event': 'Emergency SOS diaktifkan'},
+            <String, dynamic>{'time': '09:42', 'event': 'KONFIRMASI REAL-TIME: dr. Nadia Putri menuju lokasi!'},
+          ],
+        },
+      });
+    }
+
+    if (path == '/api/emergency/sos/clear') {
+      return _jsonOk(<String, dynamic>{'active': false, 'seq': 1});
     }
 
     if (path == '/api/ai/models' || path == '/api/ai/models/reload') {
@@ -202,6 +238,8 @@ void main() {
     expect(find.textContaining('AI #2: LOW ROUTINE'), findsOneWidget);
 
     // Open Smartwatch screen (Screen 05)
+    await tester.ensureVisible(find.byKey(const Key('smartwatch_summary_card')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('smartwatch_summary_card')));
     await tester.pumpAndSettle();
     expect(find.text('Smartwatch IsolationForest AI'), findsOneWidget);
@@ -257,15 +295,18 @@ void main() {
     expect(find.textContaining('#SOS-MOCK01'), findsOneWidget);
     expect(find.textContaining('dr. Nadia Putri'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.byKey(const Key('switch_to_nakes_btn')), 200);
+    await tester.ensureVisible(find.byKey(const Key('switch_to_nakes_btn')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('switch_to_nakes_btn')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('OBAT KRITIS: Antikoagulan'), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('nakes_confirm_btn')), 200);
+    await tester.ensureVisible(find.byKey(const Key('nakes_confirm_btn')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nakes_confirm_btn')));
     await tester.pumpAndSettle();
     expect(find.text('Aksi P3K & Timeline Darurat'), findsOneWidget);
+    state.dispose();
   });
 
   testWidgets('Flow 3 & 5: Edukasi CPR Member Quiz Gate + Profil Model AI Registry', (WidgetTester tester) async {

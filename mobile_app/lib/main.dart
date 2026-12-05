@@ -42,10 +42,14 @@ class _MedifirstAppState extends State<MedifirstApp> {
       widget.state,
       initialLocation: widget.initialLocation,
     );
+    widget.state.onIncomingRemoteSos = () {
+      _router.push('/sos-nakes');
+    };
   }
 
   @override
   void dispose() {
+    widget.state.onIncomingRemoteSos = null;
     _router.dispose();
     super.dispose();
   }

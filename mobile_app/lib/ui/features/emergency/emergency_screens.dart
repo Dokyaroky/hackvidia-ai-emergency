@@ -6,7 +6,7 @@ import '../../core/medifirst_tokens.dart';
 import '../../core/widgets/charts.dart';
 import '../../core/widgets/common_widgets.dart';
 
-/// Screen 06 — Pasien SOS Active + 1 km Radar Map + Nearby Responders ETA
+/// Screen 06 — Pasien SOS Active + 1 km Radar Map + Real-Time Nakes Ack + YouTube Alarm
 class SosPasienScreen extends StatefulWidget {
   const SosPasienScreen({super.key, required this.state});
 
@@ -21,6 +21,7 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.state.startPatientAckPolling();
       if (widget.state.activeSos == null && !widget.state.sosLoading) {
         widget.state.triggerSos(
           triggerSource: 'SOS Pasien (Flutter)',
@@ -31,16 +32,33 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
   }
 
   @override
+  void dispose() {
+    widget.state.stopPatientAckPolling();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.state,
       builder: (context, _) {
         final sos = widget.state.activeSos;
+        final ringing = widget.state.isAlarmRinging;
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: MedifirstColors.emergencyRed,
+            backgroundColor: (sos?.acknowledged ?? false)
+                ? MedifirstColors.safeGreen
+                : MedifirstColors.emergencyRed,
             foregroundColor: Colors.white,
             title: Text(sos != null ? 'SOS AKTIF · #${sos.eventId}' : 'Mengaktifkan SOS...'),
+            actions: <Widget>[
+              if (ringing)
+                IconButton(
+                  tooltip: 'Matikan Suara Alarm',
+                  onPressed: widget.state.stopAlarmSound,
+                  icon: const Icon(Icons.volume_off_rounded),
+                ),
+            ],
           ),
           body: sos == null
               ? const Center(child: CircularProgressIndicator())
@@ -49,6 +67,71 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
+                      // Real-Time Responder Confirmation Banner
+                      if (sos.acknowledged) ...<Widget>[
+                        MedifirstCard(
+                          backgroundColor: MedifirstColors.safeSoft,
+                          borderColor: MedifirstColors.safeGreen,
+                          borderWidth: 1.6,
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(Icons.check_circle_rounded, color: MedifirstColors.safeGreen, size: 24),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'DIKONFIRMASI REAL-TIME!\n${sos.acknowledgedBy ?? "Nakes Medifirst"} sedang menuju lokasi Anda.',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: MedifirstColors.safeGreen,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
+                      // Live YouTube Alarm Player Control Box (while ringing)
+                      if (ringing) ...<Widget>[
+                        MedifirstCard(
+                          backgroundColor: MedifirstColors.emergencySoft,
+                          borderColor: MedifirstColors.emergencyRed,
+                          borderWidth: 1.5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: <Widget>[
+                                  const Expanded(
+                                    child: Text(
+                                      '🔊 ALARM DARURAT AKTIF (YouTube PbVG9IIgqCQ)',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: MedifirstColors.emergencyDarkText,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: widget.state.stopAlarmSound,
+                                    child: const Text(
+                                      'Matikan',
+                                      style: TextStyle(color: MedifirstColors.emergencyRed, fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              widget.state.alarmController.buildYoutubePlayerWidget(),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
                       EmergencyRadarMap(locationLabel: sos.locationLabel),
                       const SizedBox(height: 12),
                       const MedifirstCard(
@@ -59,7 +142,7 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
                           alignment: WrapAlignment.spaceBetween,
                           children: <Widget>[
                             Text(
-                              'FCM Push: Terkirim ✓',
+                              'LAN/Push Broadcast: Terkirim ✓',
                               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: MedifirstColors.safeGreen),
                             ),
                             Text(
@@ -139,6 +222,20 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
                           label: const Text('Demo: Lihat Tampilan Nakes / Penolong →'),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton(
+                          onPressed: () async {
+                            await widget.state.clearActiveSos();
+                            if (context.mounted) context.go('/beranda');
+                          },
+                          child: const Text(
+                            'Batalkan & Matikan SOS di Semua Perangkat',
+                            style: TextStyle(color: MedifirstColors.emergencyRed, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -148,7 +245,7 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
   }
 }
 
-/// Screen 07 — Nakes / Penolong Incoming Emergency Alert + Critical Medication Warning Card
+/// Screen 07 — Nakes / Penolong Incoming Emergency Alert + Live YouTube PbVG9IIgqCQ Alarm + Critical Med Card
 class SosNakesScreen extends StatelessWidget {
   const SosNakesScreen({super.key, required this.state});
 
@@ -156,100 +253,176 @@ class SosNakesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = state.profile;
-    final sos = state.activeSos;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: MedifirstColors.darkSurface,
-        foregroundColor: Colors.white,
-        title: const Text('Mode Nakes / Penolong (1 km)'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            MedifirstCard(
-              backgroundColor: MedifirstColors.emergencySoft,
-              borderColor: MedifirstColors.emergencyRed,
-              borderWidth: 1.6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const SeverityBadge(
-                    label: 'NOTIFIKASI DARURAT MASUK · 180 METER',
-                    backgroundColor: MedifirstColors.emergencyRed,
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final p = state.profile;
+        final sos = state.activeSos;
+        final ps = sos?.patientSummary;
+        final ringing = state.isAlarmRinging;
+
+        final patientName = (ps?['full_name'] as String?) ?? p.fullName;
+        final patientAge = (ps?['age'] as num?)?.round() ?? p.age.round();
+        final bloodType = (ps?['blood_type'] as String?) ?? p.bloodType;
+        final hasAnticoag = (ps?['anticoagulants'] as bool?) ?? p.anticoagulants;
+        final hasInsulin = (ps?['insulin_or_sulfonylurea'] as bool?) ?? p.insulinOrSulfonylurea;
+        final allergies = ps?['drug_allergies'] is List
+            ? (ps!['drug_allergies'] as List<dynamic>).map((e) => e.toString()).toList()
+            : p.drugAllergies;
+        final conditions = ps?['conditions'] is List
+            ? (ps!['conditions'] as List<dynamic>).map((e) => e.toString()).toList()
+            : p.activeConditions;
+        final contact = (ps?['emergency_contact'] as String?) ?? p.emergencyContact;
+
+        return Scaffold(
+          appBar: AppBar(
+            backgroundColor: ringing ? MedifirstColors.emergencyRed : MedifirstColors.darkSurface,
+            foregroundColor: Colors.white,
+            title: Text(ringing ? '🚨 ALARM SOS MASUK!' : 'Mode Nakes / Penolong (1 km)'),
+            actions: <Widget>[
+              if (ringing)
+                IconButton(
+                  tooltip: 'Matikan Alarm',
+                  onPressed: state.stopAlarmSound,
+                  icon: const Icon(Icons.volume_off_rounded),
+                ),
+            ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                // Embedded YouTube PbVG9IIgqCQ Alarm Strip (when ringing)
+                if (ringing) ...<Widget>[
+                  MedifirstCard(
+                    backgroundColor: MedifirstColors.darkSurface,
+                    borderColor: MedifirstColors.emergencyRed,
+                    borderWidth: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            const Expanded(
+                              child: Text(
+                                '🚨 SUARA ALARM AKTIF (YouTube PbVG9IIgqCQ)',
+                                style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: MedifirstColors.emergencyRed,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: Size.zero,
+                              ),
+                              onPressed: state.stopAlarmSound,
+                              child: const Text('Matikan Alarm', style: TextStyle(fontSize: 11)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        state.alarmController.buildYoutubePlayerWidget(),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 12),
+                ],
+
+                MedifirstCard(
+                  backgroundColor: MedifirstColors.emergencySoft,
+                  borderColor: MedifirstColors.emergencyRed,
+                  borderWidth: 1.6,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const SeverityBadge(
+                        label: 'NOTIFIKASI DARURAT MASUK · 180 METER',
+                        backgroundColor: MedifirstColors.emergencyRed,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$patientName · $patientAge Tahun · Gol. $bloodType',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        sos != null
+                            ? 'Sumber: ${sos.triggerSource} · ${sos.notes}'
+                            : 'Indikasi Darurat Medis — Membutuhkan Pertolongan Pertama Segera.',
+                        style: const TextStyle(fontSize: 12, color: MedifirstColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                MedifirstCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Ringkasan Medis Kritis Pasien (Dari AI #2)',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      if (hasAnticoag)
+                        const ClinicalAlertBox(
+                          title: 'OBAT KRITIS: Antikoagulan',
+                          detail: 'Evaluasi trombolisis IGD & risiko perdarahan segera!',
+                        ),
+                      if (hasInsulin)
+                        const ClinicalAlertBox(
+                          title: 'Obat Diabetes: Insulin/Sulfonilurea',
+                          detail: 'Waspada hipoglikemia — cek gula darah kapiler (GDS).',
+                        ),
+                      if (allergies.isNotEmpty)
+                        ClinicalAlertBox(
+                          title: 'Alergi Obat Terdaftar',
+                          detail: allergies.join(', '),
+                        ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Riwayat Penyakit: ${conditions.isEmpty ? "Tidak ada" : conditions.join(", ")}',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Kontak Keluarga: $contact',
+                        style: const TextStyle(fontSize: 12, color: MedifirstColors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    key: const Key('nakes_confirm_btn'),
+                    style: ElevatedButton.styleFrom(backgroundColor: MedifirstColors.safeGreen),
+                    onPressed: () async {
+                      await state.acknowledgeActiveSos();
+                      if (context.mounted) context.push('/p3k');
+                    },
+                    child: const Text('Konfirmasi Respons & Matikan Alarm →'),
+                  ),
+                ),
+                if (!ringing) ...<Widget>[
                   const SizedBox(height: 8),
-                  Text(
-                    '${p.fullName} · ${p.age.round()} Tahun · Gol. ${p.bloodType}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    sos != null
-                        ? 'Sumber: ${sos.triggerSource} · ${sos.notes}'
-                        : 'Indikasi Darurat Medis — Membutuhkan Pertolongan Pertama Segera.',
-                    style: const TextStyle(fontSize: 12, color: MedifirstColors.textSecondary),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: state.testAlarmPreview,
+                      icon: const Icon(Icons.volume_up_rounded),
+                      label: const Text('Uji Suara Alarm YouTube (PbVG9IIgqCQ)'),
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(height: 12),
-            MedifirstCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text(
-                    'Ringkasan Medis Kritis Pasien (Dari AI #2)',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 6),
-                  if (p.anticoagulants)
-                    const ClinicalAlertBox(
-                      title: 'OBAT KRITIS: Antikoagulan',
-                      detail: 'Evaluasi trombolisis IGD & risiko perdarahan segera!',
-                    ),
-                  if (p.insulinOrSulfonylurea)
-                    const ClinicalAlertBox(
-                      title: 'Obat Diabetes: Insulin/Sulfonilurea',
-                      detail: 'Waspada hipoglikemia — cek gula darah kapiler (GDS).',
-                    ),
-                  if (p.drugAllergies.isNotEmpty)
-                    ClinicalAlertBox(
-                      title: 'Alergi Obat Terdaftar',
-                      detail: p.drugAllergies.join(', '),
-                    ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Riwayat Penyakit: ${p.activeConditions.isEmpty ? "Tidak ada" : p.activeConditions.join(", ")}',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Kontak Keluarga: ${p.emergencyContact}',
-                    style: const TextStyle(fontSize: 12, color: MedifirstColors.textMuted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                key: const Key('nakes_confirm_btn'),
-                style: ElevatedButton.styleFrom(backgroundColor: MedifirstColors.safeGreen),
-                onPressed: () {
-                  state.appendSosTimeline('Nakes/Penolong mengonfirmasi respons & menuju lokasi');
-                  state.addActivity('Mode Nakes: Respons dikonfirmasi & panduan P3K dibuka');
-                  context.push('/p3k');
-                },
-                child: const Text('Konfirmasi Respons & Menuju Lokasi →'),
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

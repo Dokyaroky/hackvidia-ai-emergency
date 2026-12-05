@@ -1,15 +1,25 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/medifirst_repository.dart';
 import '../../domain/models/ai_models.dart';
 import '../../domain/models/app_entities.dart';
 import '../../domain/models/medical_profile.dart';
+import 'sos_alarm_controller.dart';
 
-/// Central MVVM ViewModel (`ChangeNotifier`) managing Medifirst app state across all 16 screens.
+/// Central MVVM ViewModel (`ChangeNotifier`) managing Medifirst app state across all 16 screens,
+/// including real-time cross-device SOS polling, YouTube PbVG9IIgqCQ alarm sound, and OS notifications.
 class MedifirstAppState extends ChangeNotifier {
-  MedifirstAppState({required this.repository});
+  MedifirstAppState({
+    required this.repository,
+    SosAlarmController? alarmController,
+  }) : alarmController = alarmController ?? createSosAlarmController();
 
   final MedifirstRepository repository;
+  final SosAlarmController alarmController;
+
+  /// Optional navigation callback set by `MedifirstApp` to auto-open Screen 07 when remote SOS arrives.
+  VoidCallback? onIncomingRemoteSos;
 
   MedicalProfile _profile = const MedicalProfile();
   MedicalProfile get profile => _profile;
@@ -45,6 +55,23 @@ class MedifirstAppState extends ChangeNotifier {
   SosDispatchResult? get activeSos => _activeSos;
   bool _sosLoading = false;
   bool get sosLoading => _sosLoading;
+
+  // Real-Time Cross-Device SOS Alarm & Responder Standby State
+  bool _responderStandbyArmed = false;
+  bool get isResponderStandbyArmed => _responderStandbyArmed;
+
+  SosSoundMode _soundMode = SosSoundMode.youtubeShort;
+  SosSoundMode get soundMode => _soundMode;
+
+  bool _alarmRinging = false;
+  bool get isAlarmRinging => _alarmRinging;
+
+  String _notifPermission = 'default';
+  String get notificationPermission => _notifPermission;
+
+  int _lastSeenSosSeq = 0;
+  Timer? _sosPollTimer;
+  bool _patientPolling = false;
 
   List<TrainedModelEntry> _trainedModels = const <TrainedModelEntry>[];
   List<TrainedModelEntry> get trainedModels => _trainedModels;
@@ -85,6 +112,122 @@ class MedifirstAppState extends ChangeNotifier {
     _plan = await repository.loadMembershipPlan();
     _activityLog = await repository.loadActivityLog();
     notifyListeners();
+  }
+
+  void setSoundMode(SosSoundMode mode) {
+    _soundMode = mode;
+    notifyListeners();
+  }
+
+  /// Arms/Disarms "Mode Siaga Nakes / Penolong" on this device so incoming SOS from
+  /// another laptop/tab immediately triggers OS notifications + YouTube PbVG9IIgqCQ alarm.
+  Future<void> setResponderStandby(bool armed) async {
+    _responderStandbyArmed = armed;
+    if (armed) {
+      _notifPermission = await alarmController.armNotificationsAndAudio();
+      // Sync current seq so we only ring on NEW incoming alerts (or active unacknowledged ones)
+      try {
+        final cur = await repository.fetchActiveSos();
+        if (cur.active && !cur.acknowledged && cur.event != null) {
+          _handleIncomingRemoteSos(cur);
+        } else {
+          _lastSeenSosSeq = cur.seq;
+        }
+      } catch (_) {}
+      _ensureSosPollingTimer();
+      await addActivity('Mode Siaga Nakes AKTIF (Alarm YouTube PbVG9IIgqCQ siap)');
+    } else {
+      stopAlarmSound();
+      if (!_patientPolling) {
+        _sosPollTimer?.cancel();
+        _sosPollTimer = null;
+      }
+    }
+    notifyListeners();
+  }
+
+  void startPatientAckPolling() {
+    _patientPolling = true;
+    _ensureSosPollingTimer();
+  }
+
+  void stopPatientAckPolling() {
+    _patientPolling = false;
+    if (!_responderStandbyArmed) {
+      _sosPollTimer?.cancel();
+      _sosPollTimer = null;
+    }
+  }
+
+  void _ensureSosPollingTimer() {
+    _sosPollTimer?.cancel();
+    _sosPollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) => _pollActiveSos());
+  }
+
+  Future<void> _pollActiveSos() async {
+    try {
+      final status = await repository.fetchActiveSos();
+      if (!status.active) {
+        if (_alarmRinging) stopAlarmSound();
+        return;
+      }
+
+      // If this device is armed as Responder/Nakes and a NEW unacknowledged SOS arrives!
+      if (_responderStandbyArmed && status.seq > _lastSeenSosSeq && !status.acknowledged && status.event != null) {
+        _handleIncomingRemoteSos(status);
+        return;
+      }
+
+      // Sync responder acknowledgement live back to Patient / Nakes screens
+      if (status.event != null && _activeSos != null && _activeSos!.eventId == status.event!.eventId) {
+        if (status.acknowledged && !_activeSos!.acknowledged) {
+          _activeSos = status.event;
+          if (_alarmRinging) stopAlarmSound();
+          notifyListeners();
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _handleIncomingRemoteSos(ActiveSosStatus status) {
+    _lastSeenSosSeq = status.seq;
+    _activeSos = status.event;
+    final pName = (status.event?.patientSummary?['full_name'] as String?) ?? _profile.fullName;
+    final notes = status.event?.notes ?? 'Membutuhkan bantuan medis darurat segera!';
+    startAlarmSound(
+      title: 'SOS DARURAT: $pName',
+      body: '${status.event?.triggerSource ?? "SOS"} · $notes',
+    );
+    onIncomingRemoteSos?.call();
+    notifyListeners();
+  }
+
+  /// Plays the alarm sound + OS notification immediately (used both on SOS and for "Uji Alarm").
+  void startAlarmSound({
+    String title = 'SOS DARURAT MEDIFIRST',
+    String body = 'Alarm darurat aktif — segera periksa pasien dalam radius 1 km!',
+  }) {
+    alarmController.startAlarm(
+      soundMode: _soundMode,
+      title: title,
+      body: body,
+    );
+    _alarmRinging = true;
+    notifyListeners();
+  }
+
+  void stopAlarmSound() {
+    alarmController.stopAlarm();
+    _alarmRinging = false;
+    notifyListeners();
+  }
+
+  Future<void> testAlarmPreview() async {
+    _notifPermission = await alarmController.armNotificationsAndAudio();
+    startAlarmSound(
+      title: 'UJI ALARM MEDIFIRST (PbVG9IIgqCQ)',
+      body: 'Notifikasi & suara alarm YouTube aktif. Tekan Matikan Alarm untuk berhenti.',
+    );
   }
 
   Future<void> updateProfile(MedicalProfile updated) async {
@@ -215,15 +358,37 @@ class MedifirstAppState extends ChangeNotifier {
   Future<void> triggerSos({
     required String triggerSource,
     required String notes,
+    bool soundAlarmLocally = true,
   }) async {
     _sosLoading = true;
     _lastError = null;
     notifyListeners();
     try {
+      final summary = <String, dynamic>{
+        'full_name': _profile.fullName,
+        'age': _profile.age.round(),
+        'blood_type': _profile.bloodType,
+        'anticoagulants': _profile.anticoagulants,
+        'insulin_or_sulfonylurea': _profile.insulinOrSulfonylurea,
+        'drug_allergies': _profile.drugAllergies,
+        'conditions': _profile.activeConditions,
+        'emergency_contact': _profile.emergencyContact,
+      };
       _activeSos = await repository.dispatchSos(
         triggerSource: triggerSource,
         notes: notes,
+        patientSummary: summary,
       );
+      if (_activeSos!.broadcastSeq > _lastSeenSosSeq) {
+        _lastSeenSosSeq = _activeSos!.broadcastSeq;
+      }
+      if (soundAlarmLocally) {
+        await alarmController.armNotificationsAndAudio();
+        startAlarmSound(
+          title: 'SOS AKTIF: ${_profile.fullName}',
+          body: '$triggerSource · Menyiarkan ke responder radius 1 km!',
+        );
+      }
       await addActivity('SOS Darurat diaktifkan (#${_activeSos!.eventId})');
     } catch (e) {
       _lastError = e.toString();
@@ -231,6 +396,29 @@ class MedifirstAppState extends ChangeNotifier {
       _sosLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> acknowledgeActiveSos({String? responderName}) async {
+    stopAlarmSound();
+    try {
+      final updated = await repository.acknowledgeActiveSos(responderName: responderName);
+      if (updated.event != null) {
+        _activeSos = updated.event;
+      }
+    } catch (_) {
+      appendSosTimeline('Nakes/Penolong mengonfirmasi respons & menuju lokasi');
+    }
+    await addActivity('Mode Nakes: Respons dikonfirmasi & alarm dimatikan');
+    notifyListeners();
+  }
+
+  Future<void> clearActiveSos() async {
+    stopAlarmSound();
+    try {
+      await repository.clearActiveSos();
+    } catch (_) {}
+    _activeSos = null;
+    notifyListeners();
   }
 
   void appendSosTimeline(String entry) {
@@ -252,5 +440,12 @@ class MedifirstAppState extends ChangeNotifier {
       _lastError = e.toString();
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _sosPollTimer?.cancel();
+    alarmController.dispose();
+    super.dispose();
   }
 }

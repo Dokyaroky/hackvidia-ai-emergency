@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/sos_alarm_controller.dart';
 import '../../core/widgets/common_widgets.dart';
 
 /// Screen 04 — Beranda (Giant SOS + Live AI #2 Status Pill + Smartwatch Summary + Berita Kesehatan)
@@ -131,7 +132,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     onPressed: _activateSos,
                     isLoading: widget.state.sosLoading,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
+
+                  // Real-Time Cross-Device Nakes Standby & YouTube Alarm Card
+                  _buildResponderStandbyCard(context),
+                  const SizedBox(height: 12),
 
                   // Smartwatch Summary Card -> Screen 05
                   MedifirstCard(
@@ -255,6 +260,132 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildResponderStandbyCard(BuildContext context) {
+    final armed = widget.state.isResponderStandbyArmed;
+    final ringing = widget.state.isAlarmRinging;
+    final mode = widget.state.soundMode;
+    return MedifirstCard(
+      key: const Key('nakes_standby_card'),
+      backgroundColor: ringing
+          ? MedifirstColors.emergencySoft
+          : armed
+              ? MedifirstColors.safeSoft
+              : MedifirstColors.bgSurface,
+      borderColor: ringing
+          ? MedifirstColors.emergencyRed
+          : armed
+              ? MedifirstColors.safeGreen
+              : MedifirstColors.borderDefault,
+      borderWidth: (armed || ringing) ? 1.5 : 1.0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                ringing
+                    ? Icons.notifications_active_rounded
+                    : armed
+                        ? Icons.radar_rounded
+                        : Icons.notifications_outlined,
+                color: ringing
+                    ? MedifirstColors.emergencyRed
+                    : armed
+                        ? MedifirstColors.safeGreen
+                        : MedifirstColors.brandPrimary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  ringing
+                      ? 'ALARM SOS BERBUNYI!'
+                      : armed
+                          ? 'Mode Siaga Nakes: AKTIF ●'
+                          : 'Mode Siaga Nakes (Terima SOS Antar-Perangkat)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: ringing
+                        ? MedifirstColors.emergencyDarkText
+                        : armed
+                            ? MedifirstColors.safeGreen
+                            : MedifirstColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            armed
+                ? 'Mendengarkan SOS real-time (${widget.state.repository.apiService.baseUrl}). Saat laptop/tab lain menekan SOS, notifikasi & alarm YouTube (PbVG9IIgqCQ) langsung aktif.'
+                : 'Aktifkan di laptop/tab penerima untuk menerima notifikasi & suara alarm YouTube (PbVG9IIgqCQ) secara real-time saat SOS ditekan.',
+            style: const TextStyle(fontSize: 11.5, color: MedifirstColors.textSecondary, height: 1.35),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              ChoiceChip(
+                label: const Text('YouTube Alarm', style: TextStyle(fontSize: 11)),
+                selected: mode == SosSoundMode.youtubeShort,
+                onSelected: (_) => widget.state.setSoundMode(SosSoundMode.youtubeShort),
+              ),
+              ChoiceChip(
+                label: const Text('YouTube + Sirine', style: TextStyle(fontSize: 11)),
+                selected: mode == SosSoundMode.both,
+                onSelected: (_) => widget.state.setSoundMode(SosSoundMode.both),
+              ),
+              ChoiceChip(
+                label: const Text('Sirine Offline', style: TextStyle(fontSize: 11)),
+                selected: mode == SosSoundMode.localSiren,
+                onSelected: (_) => widget.state.setSoundMode(SosSoundMode.localSiren),
+              ),
+            ],
+          ),
+          if (ringing) ...<Widget>[
+            const SizedBox(height: 8),
+            widget.state.alarmController.buildYoutubePlayerWidget(),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: ElevatedButton.icon(
+                  key: const Key('arm_standby_btn'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: armed ? MedifirstColors.safeGreen : MedifirstColors.brandPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                  ),
+                  onPressed: () => widget.state.setResponderStandby(!armed),
+                  icon: Icon(armed ? Icons.check_circle_rounded : Icons.shield_outlined, size: 17),
+                  label: Text(
+                    armed ? 'Siaga Aktif (Matikan)' : 'Aktifkan Mode Siaga',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                key: const Key('test_alarm_btn'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ringing ? MedifirstColors.emergencyRed : MedifirstColors.textPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                ),
+                onPressed: ringing ? widget.state.stopAlarmSound : widget.state.testAlarmPreview,
+                icon: Icon(ringing ? Icons.volume_off_rounded : Icons.volume_up_rounded, size: 17),
+                label: Text(ringing ? 'Stop' : 'Uji Alarm', style: const TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

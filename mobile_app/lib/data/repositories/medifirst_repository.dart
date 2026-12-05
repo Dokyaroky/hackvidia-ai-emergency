@@ -92,8 +92,22 @@ class MedifirstRepository {
   Future<SosDispatchResult> dispatchSos({
     required String triggerSource,
     required String notes,
+    Map<String, dynamic>? patientSummary,
   }) =>
-      apiService.triggerSos(triggerSource: triggerSource, notes: notes);
+      apiService.triggerSos(
+        triggerSource: triggerSource,
+        notes: notes,
+        patientSummary: patientSummary,
+      );
+
+  Future<ActiveSosStatus> fetchActiveSos() => apiService.fetchActiveSos();
+
+  Future<ActiveSosStatus> acknowledgeActiveSos({String? responderName}) =>
+      apiService.acknowledgeActiveSos(
+        responderName: responderName ?? 'dr. Nadia Putri (Nakes Terverifikasi)',
+      );
+
+  Future<void> clearActiveSos() => apiService.clearActiveSos();
 
   Future<List<TrainedModelEntry>> getModels() => apiService.fetchModelRegistry();
   Future<List<TrainedModelEntry>> reloadModels() => apiService.reloadModelRegistry();

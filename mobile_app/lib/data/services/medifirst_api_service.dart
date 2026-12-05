@@ -3,18 +3,14 @@ import 'package:http/http.dart' as http;
 
 import '../../domain/models/ai_models.dart';
 import '../../domain/models/medical_profile.dart';
+import 'api_host_resolver.dart';
 
 /// Stateless HTTP service communicating with the Hackvidia FastAPI Dual-AI backend.
 class MedifirstApiService {
   MedifirstApiService({
     String? baseUrl,
     http.Client? client,
-  })  : baseUrl = (baseUrl ??
-                const String.fromEnvironment(
-                  'API_BASE_URL',
-                  defaultValue: 'http://127.0.0.1:8000',
-                ))
-            .replaceAll(RegExp(r'/+$'), ''),
+  })  : baseUrl = (baseUrl ?? resolveDefaultApiBaseUrl()).replaceAll(RegExp(r'/+$'), ''),
         _client = client ?? http.Client();
 
   String baseUrl;
@@ -199,6 +195,7 @@ class MedifirstApiService {
   Future<SosDispatchResult> triggerSos({
     required String triggerSource,
     required String notes,
+    Map<String, dynamic>? patientSummary,
   }) async {
     final res = await _client.post(
       _uri('/api/emergency/sos'),
@@ -206,9 +203,40 @@ class MedifirstApiService {
       body: jsonEncode(<String, dynamic>{
         'trigger_source': triggerSource,
         'notes': notes,
+        if (patientSummary != null) 'patient_summary': patientSummary,
       }),
     );
     return SosDispatchResult.fromJson(_decodeJson(res, 'SOS Dispatch'));
+  }
+
+  /// GET /api/emergency/sos/active
+  Future<ActiveSosStatus> fetchActiveSos() async {
+    final res = await _client.get(
+      _uri('/api/emergency/sos/active'),
+      headers: const <String, String>{'Accept': 'application/json'},
+    );
+    return ActiveSosStatus.fromJson(_decodeJson(res, 'Active SOS Poll'));
+  }
+
+  /// POST /api/emergency/sos/acknowledge
+  Future<ActiveSosStatus> acknowledgeActiveSos({
+    String responderName = 'dr. Nadia Putri (Nakes Terverifikasi)',
+  }) async {
+    final res = await _client.post(
+      _uri('/api/emergency/sos/acknowledge'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{'responder_name': responderName}),
+    );
+    return ActiveSosStatus.fromJson(_decodeJson(res, 'SOS Acknowledge'));
+  }
+
+  /// POST /api/emergency/sos/clear
+  Future<void> clearActiveSos() async {
+    final res = await _client.post(
+      _uri('/api/emergency/sos/clear'),
+      headers: _jsonHeaders,
+    );
+    _decodeJson(res, 'SOS Clear');
   }
 
   /// GET /api/ai/models

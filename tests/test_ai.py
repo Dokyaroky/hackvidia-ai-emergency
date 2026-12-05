@@ -643,3 +643,47 @@ def test_medifirst_pwa_frontend_routes():
     assert "Medifirst" in manifest["name"]
     assert manifest["display"] == "standalone"
 
+
+def test_realtime_sos_cross_device_hub():
+    """Verify cross-device SOS broadcast hub: trigger -> poll active -> responder acknowledge -> clear."""
+    r_clear0 = client.post("/api/emergency/sos/clear")
+    assert r_clear0.status_code == 200
+    assert r_clear0.json()["active"] is False
+
+    r_trig = client.post(
+        "/api/emergency/sos",
+        json={
+            "trigger_source": "Laptop A Pasien SOS",
+            "notes": "B.E.F.A.S.T. E Flagged",
+            "patient_summary": {
+                "full_name": "Budi Santoso",
+                "age": 68,
+                "blood_type": "O+",
+                "anticoagulants": True,
+                "drug_allergies": ["Penicillin"],
+            },
+        },
+    )
+    assert r_trig.status_code == 200
+    ev = r_trig.json()
+    assert ev["broadcast_seq"] >= 1
+    assert ev["patient_summary"]["anticoagulants"] is True
+
+    r_active = client.get("/api/emergency/sos/active")
+    assert r_active.status_code == 200
+    active_body = r_active.json()
+    assert active_body["active"] is True
+    assert active_body["acknowledged"] is False
+    assert active_body["event"]["event_id"] == ev["event_id"]
+
+    r_ack = client.post("/api/emergency/sos/acknowledge", json={"responder_name": "dr. Nadia Putri"})
+    assert r_ack.status_code == 200
+    ack_body = r_ack.json()
+    assert ack_body["acknowledged"] is True
+    assert ack_body["acknowledged_by"] == "dr. Nadia Putri"
+
+    r_clear = client.post("/api/emergency/sos/clear")
+    assert r_clear.status_code == 200
+    assert r_clear.json()["active"] is False
+
+

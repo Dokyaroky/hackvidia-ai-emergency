@@ -328,6 +328,10 @@ class SosDispatchResult {
     required this.notes,
     required this.responders,
     required this.timeline,
+    this.broadcastSeq = 0,
+    this.acknowledged = false,
+    this.acknowledgedBy,
+    this.patientSummary,
   });
 
   final String eventId;
@@ -337,8 +341,16 @@ class SosDispatchResult {
   final String notes;
   final List<ResponderEta> responders;
   final List<String> timeline;
+  final int broadcastSeq;
+  final bool acknowledged;
+  final String? acknowledgedBy;
+  final Map<String, dynamic>? patientSummary;
 
-  SosDispatchResult copyWith({List<String>? timeline}) {
+  SosDispatchResult copyWith({
+    List<String>? timeline,
+    bool? acknowledged,
+    String? acknowledgedBy,
+  }) {
     return SosDispatchResult(
       eventId: eventId,
       status: status,
@@ -347,15 +359,24 @@ class SosDispatchResult {
       notes: notes,
       responders: responders,
       timeline: timeline ?? this.timeline,
+      broadcastSeq: broadcastSeq,
+      acknowledged: acknowledged ?? this.acknowledged,
+      acknowledgedBy: acknowledgedBy ?? this.acknowledgedBy,
+      patientSummary: patientSummary,
     );
   }
 
-  factory SosDispatchResult.fromJson(Map<String, dynamic> json) {
+  factory SosDispatchResult.fromJson(
+    Map<String, dynamic> json, {
+    bool acknowledged = false,
+    String? acknowledgedBy,
+  }) {
     final respRaw = (json['nearby_responders'] as List<dynamic>?) ??
         (json['notified_responders'] as List<dynamic>?) ??
         <dynamic>[];
     final tlRaw = (json['timeline'] as List<dynamic>?) ?? <dynamic>[];
     final loc = (json['location'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final ps = json['patient_summary'];
     return SosDispatchResult(
       eventId: (json['event_id'] as String?) ?? 'SOS-LIVE',
       status: (json['status'] as String?) ?? 'ACTIVE_DISPATCH',
@@ -370,6 +391,41 @@ class SosDispatchResult {
         }
         return e.toString();
       }).toList(),
+      broadcastSeq: (json['broadcast_seq'] as num?)?.toInt() ?? 0,
+      acknowledged: acknowledged,
+      acknowledgedBy: acknowledgedBy,
+      patientSummary: ps is Map<String, dynamic> ? ps : null,
+    );
+  }
+}
+
+class ActiveSosStatus {
+  const ActiveSosStatus({
+    required this.active,
+    required this.seq,
+    required this.acknowledged,
+    this.acknowledgedBy,
+    this.event,
+  });
+
+  final bool active;
+  final int seq;
+  final bool acknowledged;
+  final String? acknowledgedBy;
+  final SosDispatchResult? event;
+
+  factory ActiveSosStatus.fromJson(Map<String, dynamic> json) {
+    final ack = (json['acknowledged'] as bool?) ?? false;
+    final ackBy = json['acknowledged_by'] as String?;
+    final evRaw = json['event'];
+    return ActiveSosStatus(
+      active: (json['active'] as bool?) ?? false,
+      seq: (json['seq'] as num?)?.toInt() ?? 0,
+      acknowledged: ack,
+      acknowledgedBy: ackBy,
+      event: evRaw is Map<String, dynamic>
+          ? SosDispatchResult.fromJson(evRaw, acknowledged: ack, acknowledgedBy: ackBy)
+          : null,
     );
   }
 }
