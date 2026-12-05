@@ -1,0 +1,10 @@
+{
+  "name": "Medifirst — AI Emergency Response Platform",
+  "short_name": "Medifirst",
+  "description": "From Health Monitoring to Immediate Help — Sequential B.E.F.A.S.T. AI, Dual-AI Medical History Triage & 1 km Responder SOS.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0369A1",
+  "orientation": "portrait"
+}
