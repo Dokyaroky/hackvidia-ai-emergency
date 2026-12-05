@@ -5,8 +5,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Auto-downloaded MediaPipe model binaries
+# Auto-downloaded MediaPipe model binaries & self-trained artifacts
 models/*.task
+models/trained/*.joblib
+ml_training/datasets/*.csv
 
 # IDE / OS files
 .vscode/
