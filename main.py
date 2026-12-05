@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -424,7 +424,8 @@ def trigger_sos(req: SOSRequest) -> Dict[str, Any]:
 
 
 @app.get("/api/emergency/sos/active")
-def get_active_sos() -> Dict[str, Any]:
+def get_active_sos(response: Response) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     with _SOS_LOCK:
         return {
             "active": _SOS_HUB["active"],

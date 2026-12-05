@@ -330,4 +330,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Skor Kuis Anda: 100%'), findsOneWidget);
   });
+
+  testWidgets('Cross-Device SOS Auto-Trigger: Remote SOS rings bundled alarm and opens Nakes screen automatically',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    bool remoteSosFired = false;
+    final client = MockClient((http.Request req) async {
+      if (req.url.path == '/api/emergency/sos/active') {
+        if (!remoteSosFired) {
+          return _jsonOk(<String, dynamic>{
+            'active': false,
+            'seq': 0,
+            'acknowledged': false,
+            'event': null,
+          });
+        }
+        return _jsonOk(<String, dynamic>{
+          'active': true,
+          'seq': 2,
+          'acknowledged': false,
+          'event': <String, dynamic>{
+            'event_id': 'SOS-REMOTE-99',
+            'status': 'ACTIVE_DISPATCH',
+            'broadcast_seq': 2,
+            'trigger_source': 'Tombol SOS Beranda (Device Lain)',
+            'location': <String, dynamic>{'label': 'Bandung', 'lat': -6.8915, 'lng': 107.6107},
+            'notes': 'Pasien butuh bantuan segera!',
+            'patient_summary': <String, dynamic>{
+              'full_name': 'Budi Santoso',
+              'age': 68,
+              'blood_type': 'O+',
+              'anticoagulants': true,
+              'conditions': <String>['Hipertensi'],
+            },
+            'nearby_responders': <Map<String, dynamic>>[],
+            'timeline': <Map<String, dynamic>>[],
+          },
+        });
+      }
+      return _buildMockMedifirstClient().send(req).then(http.Response.fromStream);
+    });
+
+    final api = MedifirstApiService(baseUrl: 'http://mock.local', client: client);
+    final repo = MedifirstRepository(apiService: api);
+    final state = MedifirstAppState(repository: repo, autoStartSosPolling: true);
+    await state.initialize();
+
+    await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/beranda'));
+    await tester.pumpAndSettle();
+    expect(state.isResponderStandbyArmed, isTrue);
+    expect(state.isAlarmRinging, isFalse);
+
+    // Simulate another device pressing SOS!
+    remoteSosFired = true;
+    await state.pollActiveSosNow();
+    await tester.pumpAndSettle();
+
+    expect(state.isAlarmRinging, isTrue);
+    expect(find.textContaining('ALARM SOS MASUK'), findsOneWidget);
+    expect(find.textContaining('OBAT KRITIS: Antikoagulan'), findsOneWidget);
+    state.dispose();
+  });
 }

@@ -217,9 +217,13 @@ class MedifirstApiService {
 
   /// GET /api/emergency/sos/active
   Future<ActiveSosStatus> fetchActiveSos() async {
+    final ts = DateTime.now().millisecondsSinceEpoch;
     final res = await _client.get(
-      _uri('/api/emergency/sos/active'),
-      headers: const <String, String>{'Accept': 'application/json'},
+      _uri('/api/emergency/sos/active?_t=$ts'),
+      headers: const <String, String>{
+        'Accept': 'application/json',
+        'Cache-Control': 'no-cache',
+      },
     );
     return ActiveSosStatus.fromJson(_decodeJson(res, 'Active SOS Poll'));
   }

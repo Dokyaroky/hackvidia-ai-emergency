@@ -14,10 +14,14 @@ class MedifirstAppState extends ChangeNotifier {
   MedifirstAppState({
     required this.repository,
     SosAlarmController? alarmController,
-  }) : alarmController = alarmController ?? createSosAlarmController();
+    this.autoStartSosPolling = false,
+  }) : alarmController = alarmController ?? createSosAlarmController() {
+    this.alarmController.onStateChanged = notifyListeners;
+  }
 
   final MedifirstRepository repository;
   final SosAlarmController alarmController;
+  final bool autoStartSosPolling;
 
   /// Optional navigation callback set by `MedifirstApp` to auto-open Screen 07 when remote SOS arrives.
   VoidCallback? onIncomingRemoteSos;
@@ -61,6 +65,9 @@ class MedifirstAppState extends ChangeNotifier {
   bool _responderStandbyArmed = false;
   bool get isResponderStandbyArmed => _responderStandbyArmed;
 
+  bool get isAudioUnlocked => alarmController.isAudioUnlocked;
+  bool get isAutoplayBlocked => alarmController.isAutoplayBlocked;
+
   SosSoundMode _soundMode = SosSoundMode.youtubeShort;
   SosSoundMode get soundMode => _soundMode;
 
@@ -71,6 +78,7 @@ class MedifirstAppState extends ChangeNotifier {
   String get notificationPermission => _notifPermission;
 
   int _lastSeenSosSeq = 0;
+  final Set<String> _selfTriggeredEventIds = <String>{};
   Timer? _sosPollTimer;
   bool _patientPolling = false;
 
@@ -112,6 +120,18 @@ class MedifirstAppState extends ChangeNotifier {
     _profile = await repository.loadProfile();
     _plan = await repository.loadMembershipPlan();
     _activityLog = await repository.loadActivityLog();
+    if (autoStartSosPolling) {
+      _responderStandbyArmed = true;
+      try {
+        final cur = await repository.fetchActiveSos();
+        if (cur.active && !cur.acknowledged && cur.event != null) {
+          _handleIncomingRemoteSos(cur);
+        } else {
+          _lastSeenSosSeq = cur.seq;
+        }
+      } catch (_) {}
+      _ensureSosPollingTimer();
+    }
     notifyListeners();
   }
 
@@ -136,7 +156,7 @@ class MedifirstAppState extends ChangeNotifier {
         }
       } catch (_) {}
       _ensureSosPollingTimer();
-      await addActivity('Mode Siaga Nakes AKTIF (Alarm YouTube PbVG9IIgqCQ siap)');
+      await addActivity('Mode Siaga Nakes AKTIF (Alarm Bundled MP3 siap otomatis)');
     } else {
       stopAlarmSound();
       if (!_patientPolling) {
@@ -162,8 +182,11 @@ class MedifirstAppState extends ChangeNotifier {
 
   void _ensureSosPollingTimer() {
     _sosPollTimer?.cancel();
-    _sosPollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) => _pollActiveSos());
+    _sosPollTimer = Timer.periodic(const Duration(milliseconds: 1200), (_) => _pollActiveSos());
   }
+
+  /// Exposes one poll cycle so tests or manual refreshes can check remote SOS immediately.
+  Future<void> pollActiveSosNow() => _pollActiveSos();
 
   Future<void> _pollActiveSos() async {
     try {
@@ -173,8 +196,14 @@ class MedifirstAppState extends ChangeNotifier {
         return;
       }
 
-      // If this device is armed as Responder/Nakes and a NEW unacknowledged SOS arrives!
-      if (_responderStandbyArmed && status.seq > _lastSeenSosSeq && !status.acknowledged && status.event != null) {
+      // If this device is armed as Responder/Nakes and a NEW unacknowledged SOS arrives from ANOTHER device!
+      final incomingId = status.event?.eventId;
+      final isFromSelf = incomingId != null && _selfTriggeredEventIds.contains(incomingId);
+      if (_responderStandbyArmed &&
+          !isFromSelf &&
+          status.seq > _lastSeenSosSeq &&
+          !status.acknowledged &&
+          status.event != null) {
         _handleIncomingRemoteSos(status);
         return;
       }
@@ -226,8 +255,8 @@ class MedifirstAppState extends ChangeNotifier {
   Future<void> testAlarmPreview() async {
     _notifPermission = await alarmController.armNotificationsAndAudio();
     startAlarmSound(
-      title: 'UJI ALARM MEDIFIRST (PbVG9IIgqCQ)',
-      body: 'Notifikasi & suara alarm YouTube aktif. Tekan Matikan Alarm untuk berhenti.',
+      title: 'UJI ALARM MEDIFIRST (Audio Bundled)',
+      body: 'Notifikasi & suara alarm darurat terintegrasi aktif. Tekan Stop untuk berhenti.',
     );
   }
 
@@ -420,6 +449,7 @@ class MedifirstAppState extends ChangeNotifier {
         locationLabel: gps.label,
         patientSummary: summary,
       );
+      _selfTriggeredEventIds.add(_activeSos!.eventId);
       if (_activeSos!.broadcastSeq > _lastSeenSosSeq) {
         _lastSeenSosSeq = _activeSos!.broadcastSeq;
       }

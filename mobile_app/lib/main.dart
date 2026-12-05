@@ -12,7 +12,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final apiService = MedifirstApiService();
   final repository = MedifirstRepository(apiService: apiService);
-  final appState = MedifirstAppState(repository: repository);
+  final appState = MedifirstAppState(
+    repository: repository,
+    autoStartSosPolling: true,
+  );
   await appState.initialize();
 
   runApp(MedifirstApp(state: appState));
@@ -43,8 +46,16 @@ class _MedifirstAppState extends State<MedifirstApp> {
       initialLocation: widget.initialLocation,
     );
     widget.state.onIncomingRemoteSos = () {
-      _router.push('/sos-nakes');
+      final currentPath = _router.routerDelegate.currentConfiguration.fullPath;
+      if (currentPath != '/sos-nakes') {
+        _router.push('/sos-nakes');
+      }
     };
+    if (widget.state.isAlarmRinging && widget.state.activeSos != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.state.onIncomingRemoteSos?.call();
+      });
+    }
   }
 
   @override

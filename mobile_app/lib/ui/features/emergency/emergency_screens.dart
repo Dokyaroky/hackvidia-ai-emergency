@@ -108,7 +108,7 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
                                 children: <Widget>[
                                   const Expanded(
                                     child: Text(
-                                      '🔊 ALARM DARURAT AKTIF (YouTube PbVG9IIgqCQ)',
+                                      '🔊 ALARM DARURAT AKTIF (Audio Terintegrasi)',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
@@ -321,7 +321,7 @@ class SosNakesScreen extends StatelessWidget {
                           children: <Widget>[
                             const Expanded(
                               child: Text(
-                                '🚨 SUARA ALARM AKTIF (YouTube PbVG9IIgqCQ)',
+                                '🚨 SUARA ALARM AKTIF (Audio Terintegrasi)',
                                 style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
                               ),
                             ),
@@ -440,7 +440,7 @@ class SosNakesScreen extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: state.testAlarmPreview,
                       icon: const Icon(Icons.volume_up_rounded),
-                      label: const Text('Uji Suara Alarm YouTube (PbVG9IIgqCQ)'),
+                      label: const Text('Uji Suara Alarm Darurat (MP3 Terintegrasi)'),
                     ),
                   ),
                 ],

@@ -5,29 +5,38 @@ import 'sos_alarm_stub.dart' if (dart.library.js_interop) 'sos_alarm_web.dart' a
 enum SosSoundMode { youtubeShort, localSiren, both }
 
 /// Cross-platform Emergency SOS Alarm & OS Push Notification controller.
-/// Uses the official YouTube Embed Player for `PbVG9IIgqCQ` (Alarm Sound Effect)
-/// plus a built-in Web Audio API siren fallback and Browser OS Notification API.
+/// Uses the locally bundled alarm MP3 (`audio/sos_alarm.mp3`, downloaded from PbVG9IIgqCQ)
+/// with automatic first-touch audio unlock, vibration, OS notifications, and Web Audio fallback.
 abstract class SosAlarmController {
   static const String youtubeVideoId = 'PbVG9IIgqCQ';
   static const String youtubeShortUrl = 'https://youtube.com/shorts/PbVG9IIgqCQ';
+  static const String bundledAudioPath = 'audio/sos_alarm.mp3';
 
   bool get isRinging;
+  bool get isAudioUnlocked;
+  bool get isAutoplayBlocked;
   String get notificationPermission;
 
-  /// Must be called from a user tap ("Aktifkan Mode Siaga") to unlock audio & OS notifications.
+  /// Optional listener invoked whenever audio unlock/autoplay-blocked state changes.
+  VoidCallback? onStateChanged;
+
+  /// Unlocks bundled MP3 audio, Web Audio context, and requests OS notification permission.
   Future<String> armNotificationsAndAudio();
 
-  /// Fires OS notification, flashes tab title, and plays YouTube PbVG9IIgqCQ / local siren.
+  /// Retries playing the bundled alarm audio from a direct user tap if browser autoplay blocked it.
+  Future<void> unlockAndResumeIfRinging();
+
+  /// Fires OS notification, vibration, tab flash, and loops the bundled alarm MP3 / local siren.
   void startAlarm({
     required SosSoundMode soundMode,
     required String title,
     required String body,
   });
 
-  /// Immediately silences YouTube embed, Web Audio siren, and restores document title.
+  /// Immediately silences bundled MP3, Web Audio siren, vibration, and restores document title.
   void stopAlarm();
 
-  /// Compact embedded YouTube sound player widget rendered while alarm is active.
+  /// Compact live alarm audio control strip rendered while alarm is active.
   Widget buildYoutubePlayerWidget();
 
   void dispose();

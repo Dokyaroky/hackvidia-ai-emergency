@@ -322,8 +322,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
           const SizedBox(height: 4),
           Text(
             armed
-                ? 'Mendengarkan SOS real-time (${widget.state.repository.apiService.baseUrl}). Saat laptop/tab lain menekan SOS, notifikasi & alarm YouTube (PbVG9IIgqCQ) langsung aktif.'
-                : 'Aktifkan di laptop/tab penerima untuk menerima notifikasi & suara alarm YouTube (PbVG9IIgqCQ) secara real-time saat SOS ditekan.',
+                ? 'Otomatis mendengarkan SOS real-time antar-perangkat. Saat HP/laptop lain menekan SOS, alarm MP3 terintegrasi langsung berbunyi & layar Nakes terbuka otomatis.${widget.state.isAudioUnlocked ? " (🔊 Audio Siap)" : " (Ketuk layar 1x agar suara otomatis aktif)"}'
+                : 'Aktifkan agar perangkat ini otomatis berbunyi dengan alarm MP3 terintegrasi saat perangkat lain menekan SOS.',
             style: const TextStyle(fontSize: 11.5, color: MedifirstColors.textSecondary, height: 1.35),
           ),
           const SizedBox(height: 8),
@@ -332,17 +332,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
             runSpacing: 6,
             children: <Widget>[
               ChoiceChip(
-                label: const Text('YouTube Alarm', style: TextStyle(fontSize: 11)),
+                label: const Text('Alarm Bundled MP3', style: TextStyle(fontSize: 11)),
                 selected: mode == SosSoundMode.youtubeShort,
                 onSelected: (_) => widget.state.setSoundMode(SosSoundMode.youtubeShort),
               ),
               ChoiceChip(
-                label: const Text('YouTube + Sirine', style: TextStyle(fontSize: 11)),
+                label: const Text('MP3 + Sirine', style: TextStyle(fontSize: 11)),
                 selected: mode == SosSoundMode.both,
                 onSelected: (_) => widget.state.setSoundMode(SosSoundMode.both),
               ),
               ChoiceChip(
-                label: const Text('Sirine Offline', style: TextStyle(fontSize: 11)),
+                label: const Text('Sirine WebAudio', style: TextStyle(fontSize: 11)),
                 selected: mode == SosSoundMode.localSiren,
                 onSelected: (_) => widget.state.setSoundMode(SosSoundMode.localSiren),
               ),
