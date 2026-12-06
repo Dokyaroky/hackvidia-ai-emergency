@@ -26,6 +26,7 @@ Serves:
 from __future__ import annotations
 
 import base64
+import math
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,7 +34,7 @@ from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -47,11 +48,14 @@ from ai_service.cancer_caution import (
     get_caution_quiz_catalog,
 )
 from ai_service.decision_engine import CLINICAL_DISCLAIMER, create_simulated_sos_event
+from ai_service.dehydration_screening import evaluate_dehydration, get_dehydration_catalog
 from ai_service.disease_analytics import run_disease_analytics
 from ai_service.holistic_condition import run_holistic_assessment
+from ai_service.medico_rag import get_medico_engine, list_medico_topics
 from ai_service.melanoma_abcde import analyze_melanoma_frame
 from ai_service.model_registry import get_model_registry
-from ai_service.wearable_anomaly import run_wearable_scenario
+from ai_service.sepsis_screening import evaluate_sepsis_qsofa, get_sepsis_catalog
+from ai_service.wearable_anomaly import analyze_live_wearable_stream, run_wearable_scenario
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -194,11 +198,63 @@ class SOSRequest(BaseModel):
     lng: float = Field(default=107.6107)
     location_label: str = Field(default="Kawasan Kampus Pilot (Bandung)")
     notes: str = Field(default="")
+    sender_device_id: Optional[str] = Field(default=None)
     patient_summary: Optional[Dict[str, Any]] = Field(default=None)
 
 
 class SOSAcknowledgeRequest(BaseModel):
     responder_name: str = Field(default="dr. Nadia Putri (Nakes Terverifikasi)")
+
+
+class SOSChatMessageRequest(BaseModel):
+    sender: str = Field(..., min_length=1, max_length=80)
+    role: str = Field(default="patient", pattern="^(patient|responder|medico)$")
+    message: str = Field(..., min_length=1, max_length=600)
+
+
+class LiveWearablePointSchema(BaseModel):
+    timestamp: str = Field(default="")
+    heart_rate_bpm: float = Field(..., ge=20, le=250)
+    spo2_pct: Optional[float] = Field(default=None, ge=50, le=100)
+    activity_spm: float = Field(default=2.0, ge=0, le=250)
+    signal_quality: float = Field(default=0.95, ge=0.0, le=1.0)
+
+
+class LiveWearableAnalyzeRequest(BaseModel):
+    readings: List[LiveWearablePointSchema] = Field(default_factory=list, max_length=180)
+    baseline_resting_hr: float = Field(default=72.0, ge=35, le=130)
+    beta_blockers: bool = False
+
+
+class DehydrationEvaluateRequest(BaseModel):
+    urine_color_level: int = Field(default=2, ge=1, le=8)
+    symptoms: Dict[str, bool] = Field(default_factory=dict)
+    hours_since_last_drink: float = Field(default=2.0, ge=0.0, le=72.0)
+    live_heart_rate_bpm: Optional[float] = Field(default=None, ge=25, le=240)
+    baseline_resting_hr: float = Field(default=72.0, ge=35, le=130)
+    age: Optional[float] = Field(default=None, ge=1, le=120)
+
+
+class SepsisEvaluateRequest(BaseModel):
+    altered_mental_status: bool = False
+    respiratory_rate_high: bool = False
+    low_systolic_bp_or_shock: bool = False
+    systolic_bp_mmhg: Optional[float] = Field(default=None, ge=40, le=260)
+    respiratory_rate_bpm: Optional[float] = Field(default=None, ge=5, le=60)
+    temperature_c: Optional[float] = Field(default=None, ge=32.0, le=43.0)
+    live_heart_rate_bpm: Optional[float] = Field(default=None, ge=25, le=240)
+    live_spo2_pct: Optional[float] = Field(default=None, ge=50, le=100)
+    infection_sources: List[str] = Field(default_factory=list)
+    chills_or_mottled_skin: bool = False
+    no_urine_12h: bool = False
+    age: Optional[float] = Field(default=None, ge=1, le=120)
+    immunocompromised_or_diabetes: bool = False
+
+
+class MedicoChatRequest(BaseModel):
+    message: str = Field(..., max_length=1200)
+    emergency_mode: bool = False
+    medical_profile: Optional[Dict[str, Any]] = None
 
 
 class MelanomaAnalyzeRequest(BaseModel):
@@ -217,7 +273,7 @@ class CautionQuizEvaluateRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# In-Memory Real-Time Cross-Device SOS Broadcast Hub
+# In-Memory Real-Time Cross-Device 1 km Haversine SOS Broadcast Hub
 # ---------------------------------------------------------------------------
 _SOS_LOCK = threading.Lock()
 _SOS_HUB: Dict[str, Any] = {
@@ -225,8 +281,28 @@ _SOS_HUB: Dict[str, Any] = {
     "seq": 0,
     "acknowledged": False,
     "acknowledged_by": None,
+    "sender_device_id": None,
     "event": None,
+    "chat_messages": [],
 }
+
+
+def _haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Compute geodesic distance in meters between two WGS84 coordinates."""
+    r_earth = 6371000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlam = math.radians(lng2 - lng1)
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2.0) ** 2
+    return 2.0 * r_earth * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+# Pre-warm ML models and Medico RAG index at import/startup so cold starts are instant
+try:
+    get_model_registry().reload()
+    get_medico_engine()
+except Exception:
+    pass
 
 
 # ---------------------------------------------------------------------------
@@ -236,9 +312,12 @@ _SOS_HUB: Dict[str, Any] = {
 
 @app.get("/api/health")
 def health_check() -> Dict[str, Any]:
+    reg = get_model_registry().status()
+    loaded_count = sum(1 for m in reg.get("models", {}).values() if m.get("loaded"))
     return {
         "status": "ok",
-        "version": "0.4.0",
+        "version": "0.5.0",
+        "trained_models_loaded": loaded_count,
         "modules": [
             "ai1_disease_analytics",
             "ai2_holistic_condition_fusion",
@@ -247,8 +326,11 @@ def health_check() -> Dict[str, Any]:
             "speech_dsp_analyzer",
             "melanoma_abcde_cv",
             "cancer_caution_quiz",
-            "wearable_anomaly",
-            "emergency_decision_engine",
+            "dehydration_screening",
+            "sepsis_qsofa_screening",
+            "medico_grounded_rag",
+            "wearable_ble_live_isolation_forest",
+            "emergency_1km_haversine_hub",
         ],
         "disclaimer": CLINICAL_DISCLAIMER,
     }
@@ -256,7 +338,17 @@ def health_check() -> Dict[str, Any]:
 
 @app.get("/api/ai/models")
 def list_trained_models() -> Dict[str, Any]:
-    return get_model_registry().status()
+    status = get_model_registry().status()
+    status["engines"] = {
+        "mediapipe_face_pose": {"ready": True, "type": "Computer Vision (478 Face + 33 Pose)"},
+        "opencv_melanoma_abcde": {"ready": True, "type": "Computer Vision (CIE-LAB RAM-only)"},
+        "scipy_speech_dsp": {"ready": True, "type": "Audio DSP (300-3000 Hz + STT)"},
+        "wearable_isolation_forest": {"ready": True, "type": "150-Tree Live BLE Anomaly AI"},
+        "dehydration_clinical_ai": {"ready": True, "type": "Hydration & Urine-Scale Engine"},
+        "sepsis_qsofa_ai": {"ready": True, "type": "Sepsis-3 qSOFA Clinical Triage"},
+        "medico_rag_nlp": {"ready": True, "type": f"Grounded TF-IDF RAG ({len(list_medico_topics())} Protokol P3K)"},
+    }
+    return status
 
 
 @app.post("/api/ai/models/reload")
@@ -425,6 +517,76 @@ def get_wearable_scenario(scenario_id: str) -> Dict[str, Any]:
     return run_wearable_scenario(scenario_id)
 
 
+@app.post("/api/wearable/analyze-live")
+def analyze_live_wearable(req: LiveWearableAnalyzeRequest) -> Dict[str, Any]:
+    """Run IsolationForest anomaly analysis on genuine real-time BLE smartwatch readings."""
+    return analyze_live_wearable_stream(
+        readings=[r.model_dump() for r in req.readings],
+        baseline_resting_hr=req.baseline_resting_hr,
+        beta_blockers=req.beta_blockers,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Cek Dehidrasi, Metode SEPSIS (qSOFA), & Asisten AI Medico (RAG)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/dehydration/questions")
+def get_dehydration_questions() -> Dict[str, Any]:
+    return get_dehydration_catalog()
+
+
+@app.post("/api/dehydration/evaluate")
+def post_dehydration_evaluate(req: DehydrationEvaluateRequest) -> Dict[str, Any]:
+    return evaluate_dehydration(
+        urine_color_level=req.urine_color_level,
+        symptoms=req.symptoms,
+        hours_since_last_drink=req.hours_since_last_drink,
+        live_heart_rate_bpm=req.live_heart_rate_bpm,
+        baseline_resting_hr=req.baseline_resting_hr,
+        age=req.age,
+    )
+
+
+@app.get("/api/sepsis/questions")
+def get_sepsis_questions() -> Dict[str, Any]:
+    return get_sepsis_catalog()
+
+
+@app.post("/api/sepsis/evaluate")
+def post_sepsis_evaluate(req: SepsisEvaluateRequest) -> Dict[str, Any]:
+    return evaluate_sepsis_qsofa(
+        altered_mental_status=req.altered_mental_status,
+        respiratory_rate_high=req.respiratory_rate_high,
+        low_systolic_bp_or_shock=req.low_systolic_bp_or_shock,
+        systolic_bp_mmhg=req.systolic_bp_mmhg,
+        respiratory_rate_bpm=req.respiratory_rate_bpm,
+        temperature_c=req.temperature_c,
+        live_heart_rate_bpm=req.live_heart_rate_bpm,
+        live_spo2_pct=req.live_spo2_pct,
+        infection_sources=req.infection_sources,
+        chills_or_mottled_skin=req.chills_or_mottled_skin,
+        no_urine_12h=req.no_urine_12h,
+        age=req.age,
+        immunocompromised_or_diabetes=req.immunocompromised_or_diabetes,
+    )
+
+
+@app.get("/api/medico/topics")
+def get_medico_topics() -> Dict[str, Any]:
+    return {"topics": list_medico_topics()}
+
+
+@app.post("/api/medico/chat")
+def post_medico_chat(req: MedicoChatRequest) -> Dict[str, Any]:
+    return get_medico_engine().answer(
+        message=req.message,
+        emergency_mode=req.emergency_mode,
+        medical_profile=req.medical_profile,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Melanoma ABCDE Camera Screening & C.A.U.T.I.O.N. Cancer Quiz Endpoints
 # ---------------------------------------------------------------------------
@@ -474,27 +636,100 @@ def trigger_sos(req: SOSRequest) -> Dict[str, Any]:
     )
     if req.patient_summary is not None:
         event["patient_summary"] = req.patient_summary
+    if req.sender_device_id:
+        event["sender_device_id"] = req.sender_device_id
+    now_hm = datetime.now(timezone.utc).strftime("%H:%M UTC")
     with _SOS_LOCK:
         _SOS_HUB["seq"] += 1
         _SOS_HUB["active"] = True
         _SOS_HUB["acknowledged"] = False
         _SOS_HUB["acknowledged_by"] = None
+        _SOS_HUB["sender_device_id"] = req.sender_device_id
         event["broadcast_seq"] = _SOS_HUB["seq"]
         _SOS_HUB["event"] = event
+        _SOS_HUB["chat_messages"] = [
+            {
+                "id": 1,
+                "sender": "Medico",
+                "role": "medico",
+                "message": (
+                    "Sinyal SOS aktif! Tetap tenang — lokasi GPS & Medical ID Anda telah disiarkan "
+                    "ke penolong dan Puskesmas dalam radius 1 km."
+                ),
+                "time": now_hm,
+            }
+        ]
     return event
 
 
 @app.get("/api/emergency/sos/active")
-def get_active_sos(response: Response) -> Dict[str, Any]:
+def get_active_sos(
+    response: Response,
+    lat: Optional[float] = Query(default=None),
+    lng: Optional[float] = Query(default=None),
+    radius_m: float = Query(default=1000.0, ge=50.0, le=50000.0),
+    device_id: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    with _SOS_LOCK:
+        active = bool(_SOS_HUB["active"])
+        event = _SOS_HUB["event"]
+        ack = bool(_SOS_HUB["acknowledged"])
+        sender_id = _SOS_HUB["sender_device_id"]
+        is_self = bool(device_id and sender_id and device_id == sender_id)
+
+        distance_m: Optional[int] = None
+        eta_min: Optional[int] = None
+        within_radius = True
+        if active and event and lat is not None and lng is not None:
+            loc = event.get("location") or {}
+            ev_lat = loc.get("lat")
+            ev_lng = loc.get("lng")
+            if ev_lat is not None and ev_lng is not None:
+                dist = _haversine_meters(float(lat), float(lng), float(ev_lat), float(ev_lng))
+                distance_m = int(round(dist))
+                eta_min = max(1, int(math.ceil(dist / 80.0)))
+                within_radius = dist <= float(radius_m)
+
+        should_alert = active and not ack and not is_self and within_radius
+        return {
+            "active": active,
+            "seq": _SOS_HUB["seq"],
+            "acknowledged": ack,
+            "acknowledged_by": _SOS_HUB["acknowledged_by"],
+            "distance_m": distance_m,
+            "eta_min": eta_min,
+            "radius_m": int(round(radius_m)),
+            "within_radius": within_radius,
+            "is_self": is_self,
+            "should_alert": should_alert,
+            "event": event,
+        }
+
+
+@app.get("/api/emergency/sos/chat")
+def get_sos_chat(response: Response) -> Dict[str, Any]:
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     with _SOS_LOCK:
         return {
             "active": _SOS_HUB["active"],
-            "seq": _SOS_HUB["seq"],
-            "acknowledged": _SOS_HUB["acknowledged"],
-            "acknowledged_by": _SOS_HUB["acknowledged_by"],
-            "event": _SOS_HUB["event"],
+            "messages": list(_SOS_HUB["chat_messages"]),
         }
+
+
+@app.post("/api/emergency/sos/chat")
+def post_sos_chat(req: SOSChatMessageRequest) -> Dict[str, Any]:
+    now_hm = datetime.now(timezone.utc).strftime("%H:%M UTC")
+    with _SOS_LOCK:
+        msg = {
+            "id": len(_SOS_HUB["chat_messages"]) + 1,
+            "sender": req.sender.strip(),
+            "role": req.role,
+            "message": req.message.strip(),
+            "time": now_hm,
+        }
+        _SOS_HUB["chat_messages"].append(msg)
+        return {"ok": True, "message": msg, "messages": list(_SOS_HUB["chat_messages"])}
 
 
 @app.post("/api/emergency/sos/acknowledge")
@@ -509,6 +744,15 @@ def acknowledge_active_sos(req: SOSAcknowledgeRequest) -> Dict[str, Any]:
             {
                 "time": now_str,
                 "event": f"KONFIRMASI REAL-TIME: {req.responder_name} menerima SOS & menuju lokasi!",
+            }
+        )
+        _SOS_HUB["chat_messages"].append(
+            {
+                "id": len(_SOS_HUB["chat_messages"]) + 1,
+                "sender": req.responder_name,
+                "role": "responder",
+                "message": "Saya sudah menerima lokasi & Medical ID Anda dan sedang menuju lokasi sekarang. Tetap tenang!",
+                "time": datetime.now(timezone.utc).strftime("%H:%M UTC"),
             }
         )
         return {
@@ -526,7 +770,9 @@ def clear_active_sos() -> Dict[str, Any]:
         _SOS_HUB["active"] = False
         _SOS_HUB["acknowledged"] = False
         _SOS_HUB["acknowledged_by"] = None
+        _SOS_HUB["sender_device_id"] = None
         _SOS_HUB["event"] = None
+        _SOS_HUB["chat_messages"] = []
         return {"active": False, "seq": _SOS_HUB["seq"]}
 
 

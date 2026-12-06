@@ -3,20 +3,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/templates/templates.dart';
 import '../../core/widgets/charts.dart';
 import '../../core/widgets/common_widgets.dart';
 
-/// Screen 05 — Smartwatch IsolationForest Anomaly Detection & False-Alarm Suppression
-class SmartwatchScreen extends StatefulWidget {
+/// Smartwatch IsolationForest AI Screen:
+/// - Strictly shows REAL Bluetooth Low Energy (BLE) connection status (`Tidak Terhubung` by default — ZERO fake data!)
+/// - Streams real GATT Heart Rate (0x180D) & Pulse Oximeter (0x1822) into `POST /api/wearable/analyze-live`
+/// - Includes an OFF-by-default "Mode Simulasi Juri" switch so judges can still test IsolationForest 0% FPR
+///   if no physical BLE watch is nearby.
+class SmartwatchScreen extends StatelessWidget {
   const SmartwatchScreen({super.key, required this.state});
 
   final MedifirstAppState state;
 
-  @override
-  State<SmartwatchScreen> createState() => _SmartwatchScreenState();
-}
-
-class _SmartwatchScreenState extends State<SmartwatchScreen> {
   static const Map<String, String> _scenarios = <String, String>{
     'normal_baseline': 'Baseline Istirahat Normal',
     'resting_tachycardia': 'Takikardia Istirahat (Anomali Nyata)',
@@ -26,204 +26,257 @@ class _SmartwatchScreenState extends State<SmartwatchScreen> {
   };
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.state.wearableResult == null) {
-        widget.state.loadWearableScenario(widget.state.selectedWearableScenario);
-      }
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.state,
+      listenable: state,
       builder: (context, _) {
-        final data = widget.state.wearableResult;
-        final loading = widget.state.wearableLoading;
+        final connected = state.isSmartwatchConnected;
+        final liveAi = state.liveWearableAiResult;
+        final liveReadings = state.liveBleReadings;
+        final demoEnabled = state.judgeDemoModeEnabled;
+        final demoData = state.wearableResult;
+        final demoLoading = state.wearableLoading;
 
-        return Scaffold(
-          appBar: AppBar(title: const Text('Smartwatch IsolationForest AI')),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
+        return MedifirstSubScreenScaffold(
+          title: 'Smartwatch IsolationForest AI',
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              // 1. Live BLE Connection Hero Card (Strictly truthful!)
+              MedifirstSmartwatchCard(
+                status: state.smartwatchStatus,
+                deviceName: state.smartwatchDeviceName,
+                heartRateBpm: state.liveSmartwatchHr?.round(),
+                spo2Pct: state.liveSmartwatchSpo2?.round(),
+                batteryPct: state.liveSmartwatchBattery,
+                lastSyncLabel: state.liveSmartwatchLastSync,
+                aiStatusLabel: (liveAi?['status'] as String?) ?? (connected ? 'Memantau AI...' : null),
+                errorMessage: state.smartwatchError,
+                onConnectPressed: state.connectSmartwatchBle,
+              ),
+              const SizedBox(height: 12),
+
+              if (connected) ...<Widget>[
+                // Connected Live Telemetry + IsolationForest Verdict
                 MedifirstCard(
+                  backgroundColor:
+                      liveAi?['suggest_sos'] == true ? MedifirstColors.emergencySoft : MedifirstColors.safeSoft,
+                  borderColor:
+                      liveAi?['suggest_sos'] == true ? MedifirstColors.brandCrimson : MedifirstColors.safeGreen,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
-                        'Pilih Skenario Pemantauan Smartwatch',
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              (liveAi?['title'] as String?) ?? 'Smartwatch Terhubung — Menunggu Sampel HR...',
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          SeverityBadge(
+                            label: liveAi?['suggest_sos'] == true ? 'ANOMALI' : 'LIVE BLE',
+                            backgroundColor:
+                                liveAi?['suggest_sos'] == true ? MedifirstColors.brandCrimson : MedifirstColors.safeGreen,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        (liveAi?['message'] as String?) ??
+                            'Menerima data langsung dari sensor BLE Heart Rate (0x180D). (${liveReadings.length} sampel masuk)',
+                        style: const TextStyle(fontSize: 12, color: MedifirstColors.textSecondary, height: 1.4),
+                      ),
+                      if (liveAi?['suggest_sos'] == true) ...<Widget>[
+                        const SizedBox(height: 10),
+                        MedifirstCrimsonButton(
+                          label: 'Aktifkan SOS dari Anomali Smartwatch',
+                          icon: Icons.sos_rounded,
+                          onPressed: () async {
+                            await state.triggerSos(
+                              triggerSource: 'Smartwatch BLE IsolationForest',
+                              notes: (liveAi?['message'] as String?) ?? 'Anomali vital konsisten',
+                            );
+                            if (context.mounted) context.push('/sos-pasien');
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (liveReadings.isNotEmpty)
+                  MedifirstCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Pembacaan Real-Time Terbaru (${liveReadings.length} titik)',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final r in liveReadings.reversed.take(5))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(r.timeLabel, style: const TextStyle(fontSize: 11.5, color: MedifirstColors.textMuted)),
+                                Text(
+                                  '${r.heartRateBpm.round()} BPM${r.spo2Pct != null ? " · SpO₂ ${r.spo2Pct!.round()}%" : ""}',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: state.disconnectSmartwatchBle,
+                  icon: const Icon(Icons.bluetooth_disabled_rounded, size: 18),
+                  label: const Text('Putuskan Koneksi Smartwatch'),
+                ),
+              ] else ...<Widget>[
+                // Honest Disconnected Guide — ZERO fake data!
+                const MedifirstCard(
+                  backgroundColor: MedifirstColors.neutralCard,
+                  borderColor: MedifirstColors.borderDefault,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Cara Menghubungkan Smartwatch Nyata (BLE)',
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 6),
+                      Text(
+                        '1. Aktifkan Bluetooth & izin Lokasi pada ponsel Anda.\n'
+                        '2. Aktifkan fitur "Heart Rate Broadcast" / mode penyiaran HR pada smartwatch (Garmin, Polar, Amazfit/Zepp, Mi Band, Wahoo, Wear OS).\n'
+                        '3. Ketuk tombol "Hubungkan Smartwatch" di atas. Data BPM & SpO₂ (jika didukung jam) langsung mengalir nyata ke AI IsolationForest.',
+                        style: TextStyle(fontSize: 11.8, color: MedifirstColors.textSecondary, height: 1.45),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 16),
+              const MedifirstGradientDivider(height: 2),
+              const SizedBox(height: 12),
+
+              // 2. OFF-by-default Judge Simulation Switch (per user choice 1A)
+              MedifirstCard(
+                key: const Key('judge_demo_toggle_card'),
+                backgroundColor: demoEnabled ? MedifirstColors.brandSoft : Colors.white,
+                borderColor: demoEnabled ? MedifirstColors.brandPrimary : MedifirstColors.borderDefault,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                'Uji AI dengan Data Uji (Khusus Demo Juri)',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Default MATI. Nyalakan hanya untuk menguji IsolationForest 0% FPR tanpa jam BLE.',
+                                style: TextStyle(fontSize: 11, color: MedifirstColors.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          key: const Key('judge_demo_mode_switch'),
+                          value: demoEnabled,
+                          activeThumbColor: MedifirstColors.brandPrimary,
+                          onChanged: state.setJudgeDemoMode,
+                        ),
+                      ],
+                    ),
+                    if (demoEnabled) ...<Widget>[
+                      const SizedBox(height: 10),
                       DropdownButtonFormField<String>(
                         key: const Key('wearable_scenario_dropdown'),
-                        initialValue: widget.state.selectedWearableScenario,
+                        initialValue: state.selectedWearableScenario,
                         isExpanded: true,
                         items: _scenarios.entries
                             .map(
                               (e) => DropdownMenuItem<String>(
                                 value: e.key,
-                                child: Text(e.value, style: const TextStyle(fontSize: 13)),
+                                child: Text(e.value, style: const TextStyle(fontSize: 12.5)),
                               ),
                             )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null) widget.state.loadWearableScenario(val);
+                          if (val != null) state.loadWearableScenario(val);
                         },
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                if (loading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(28),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
-                else if (data != null) ...<Widget>[
-                  MedifirstCard(
-                    backgroundColor: data.suggestSos ? MedifirstColors.emergencySoft : MedifirstColors.safeSoft,
-                    borderColor: data.suggestSos ? MedifirstColors.emergencyBorder : MedifirstColors.safeBorder,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                data.verdictTitle,
+                      const SizedBox(height: 10),
+                      if (demoLoading)
+                        const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
+                      else if (demoData != null) ...<Widget>[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: demoData.suggestSos ? MedifirstColors.emergencySoft : MedifirstColors.safeSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                demoData.verdictTitle,
                                 style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w800,
-                                  color: data.suggestSos
-                                      ? MedifirstColors.emergencyDarkText
-                                      : MedifirstColors.safeGreen,
+                                  color: demoData.suggestSos ? MedifirstColors.brandCrimson : MedifirstColors.safeGreen,
                                 ),
                               ),
-                            ),
-                            SeverityBadge(
-                              label: data.suggestSos ? 'ANOMALI' : 'AMAN / TERSARING',
-                              backgroundColor: data.suggestSos
-                                  ? MedifirstColors.emergencyRed
-                                  : MedifirstColors.safeGreen,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          data.verdictReason,
-                          style: const TextStyle(fontSize: 12, color: MedifirstColors.textSecondary, height: 1.4),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Chart Card
-                  MedifirstCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          alignment: WrapAlignment.spaceBetween,
-                          children: <Widget>[
-                            Text(
-                              'Grafik HR (Biru) & SpO₂ (Hijau)',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                            ),
-                            Text(
-                              '● Alert  ● False-Alarm Suppressed',
-                              style: TextStyle(fontSize: 10.5, color: MedifirstColors.textMuted),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        WearableChart(points: data.points),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: <Widget>[
-                            _MetricChip('Recall: ${(data.sensitivityRecall * 100).round()}%'),
-                            _MetricChip('Specificity: ${(data.specificity * 100).round()}%'),
-                            _MetricChip('FPR: ${(data.falsePositiveRate * 100).round()}%'),
-                            _MetricChip('F1: ${(data.f1Score * 100).round()}%'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () async {
-                            await widget.state.setBefastAndEvaluateHolistic();
-                            if (context.mounted) context.push('/hasil-ai');
-                          },
-                          child: const Text('Gabung ke AI #2'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MedifirstColors.emergencyRed,
+                              const SizedBox(height: 4),
+                              Text(demoData.verdictReason, style: const TextStyle(fontSize: 11.5, height: 1.35)),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: <Widget>[
+                                  SeverityBadge(
+                                    label: 'FPR: ${(demoData.falsePositiveRate * 100).round()}%',
+                                    backgroundColor: MedifirstColors.safeGreen,
+                                  ),
+                                  SeverityBadge(
+                                    label: 'Recall: ${(demoData.sensitivityRecall * 100).round()}%',
+                                    backgroundColor: MedifirstColors.brandPrimary,
+                                  ),
+                                  SeverityBadge(
+                                    label: 'F1: ${(demoData.f1Score * 100).round()}%',
+                                    backgroundColor: MedifirstColors.darkSurface,
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
-                          onPressed: () async {
-                            await widget.state.triggerSos(
-                              triggerSource: 'Anomali Smartwatch (${data.scenarioId})',
-                              notes: data.verdictTitle,
-                            );
-                            if (context.mounted) context.push('/sos-pasien');
-                          },
-                          child: const Text('Aktifkan SOS'),
                         ),
-                      ),
+                        const SizedBox(height: 10),
+                        WearableChart(points: demoData.points),
+                      ],
                     ],
-                  ),
-                ],
-                const SizedBox(height: 12),
-                const SafetyDisclaimerText(),
-              ],
-            ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              const SafetyDisclaimerText(),
+            ],
           ),
         );
       },
-    );
-  }
-}
-
-class _MetricChip extends StatelessWidget {
-  const _MetricChip(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: MedifirstColors.bgCanvas,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: MedifirstColors.borderDefault),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-      ),
     );
   }
 }

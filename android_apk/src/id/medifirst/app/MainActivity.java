@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,6 +17,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -34,10 +36,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Medifirst Native Android App Shell.
- * Hosts the live 24/7 Medifirst AI Emergency Platform with native camera, microphone,
- * GPS geolocation, file gallery chooser, external Google Maps/dialer routing,
- * and automatic unmuted cross-device SOS alarm playback.
+ * Medifirst Native Android App Shell (v1.1.0).
+ * - Hosts the live Medifirst AI Emergency Platform (medifirst.up.railway.app).
+ * - Runs persistent SosMonitorService for 1 km Haversine SOS auto-ringing even when closed.
+ * - Exposes window.MedifirstAndroid JS bridge for real BLE GATT Smartwatch & native alarm control.
+ * - Handles lock-screen wake & deep-link routing straight into /#/sos-nakes on incoming SOS.
  */
 public class MainActivity extends Activity {
 
@@ -48,33 +51,79 @@ public class MainActivity extends Activity {
     private static final int REQ_MEDIA_PERMS = 1002;
     private static final int REQ_GEO_PERMS = 1003;
     private static final int REQ_FILE_CHOOSER = 1004;
+    private static final int REQ_BLE_PERMS = 1005;
 
     private WebView webView;
     private LinearLayout splashOverlay;
     private LinearLayout offlineOverlay;
     private ProgressBar topProgress;
+    private MedifirstBleBridge bleBridge;
 
     private PermissionRequest pendingWebPermission;
     private String pendingGeoOrigin;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private ValueCallback<Uri[]> filePathCallback;
 
+    /**
+     * JavaScript interface injected as window.MedifirstAndroid inside WebView.
+     */
+    private class MedifirstJsBridge {
+        @JavascriptInterface
+        public void connectSmartwatchBle() {
+            if (bleBridge != null) {
+                bleBridge.connect();
+            }
+        }
+
+        @JavascriptInterface
+        public void disconnectSmartwatchBle() {
+            if (bleBridge != null) {
+                bleBridge.disconnect();
+            }
+        }
+
+        @JavascriptInterface
+        public void setDeviceId(String deviceId) {
+            SosMonitorService.saveDeviceId(MainActivity.this, deviceId);
+        }
+
+        @JavascriptInterface
+        public void stopSosAlarm() {
+            SosMonitorService.stopRinging(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean isBackgroundSosActive() {
+            return true;
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Keep screen awake during active emergency monitoring & Mode Siaga Nakes
+        // Allow incoming background 1 km SOS Full-Screen Intent to wake the lock screen
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
+            @SuppressWarnings("deprecation")
+            int lockFlags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+            getWindow().addFlags(lockFlags);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        root.setBackgroundColor(Color.WHITE);
 
         webView = new WebView(this);
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
+        bleBridge = new MedifirstBleBridge(this, webView);
         configureWebView(webView);
         root.addView(webView);
 
@@ -87,7 +136,7 @@ public class MainActivity extends Activity {
         topProgress.setMax(100);
         root.addView(topProgress);
 
-        // Native Medifirst Splash Overlay (dismissed automatically once page loads)
+        // Native Medifirst Splash Overlay (Figma Crimson -> Medical Teal gradient)
         splashOverlay = buildSplashOverlay();
         root.addView(splashOverlay);
 
@@ -99,11 +148,44 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         requestInitialRuntimePermissions();
+        startBackgroundSosMonitorSafely();
 
-        if (savedInstanceState != null) {
+        String targetUrl = resolveTargetUrl(getIntent());
+        if (savedInstanceState != null && targetUrl.equals(APP_URL)) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(APP_URL);
+            webView.loadUrl(targetUrl);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String targetUrl = resolveTargetUrl(intent);
+        if (webView != null && !targetUrl.equals(APP_URL)) {
+            webView.loadUrl(targetUrl);
+        }
+    }
+
+    private String resolveTargetUrl(Intent intent) {
+        if (intent != null) {
+            String route = intent.getStringExtra(SosMonitorService.EXTRA_OPEN_ROUTE);
+            if (route != null && !route.trim().isEmpty()) {
+                if (route.startsWith("/")) {
+                    return "https://" + APP_HOST + route;
+                }
+                return APP_URL + route;
+            }
+        }
+        return APP_URL;
+    }
+
+    private void startBackgroundSosMonitorSafely() {
+        try {
+            SosMonitorService.startMonitor(this);
+        } catch (Exception ignored) {
+            // Gracefully handle strict OEM or Android 15 background start limits
         }
     }
 
@@ -121,11 +203,13 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        // CRITICAL: Allows cross-device SOS alarm MP3 to play automatically with zero tap required!
         s.setMediaPlaybackRequiresUserGesture(false);
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
+
+        // Expose native Android BLE + Background 1 km SOS bridge to Flutter Web
+        wv.addJavascriptInterface(new MedifirstJsBridge(), "MedifirstAndroid");
 
         wv.setWebViewClient(new WebViewClient() {
             @Override
@@ -135,12 +219,10 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
                 String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
 
-                // Keep Medifirst app URLs inside WebView
                 if (("https".equals(scheme) || "http".equals(scheme)) && APP_HOST.equals(host)) {
                     return false;
                 }
 
-                // Route Google Maps, phone dialer (PSC 119), email, or external links to native Android apps
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                     startActivity(intent);
@@ -244,7 +326,10 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.parseColor("#0369A1"));
+        GradientDrawable grad = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#9F0608"), Color.parseColor("#246F8A")});
+        box.setBackground(grad);
         box.setPadding(64, 64, 64, 64);
 
         TextView title = new TextView(this);
@@ -256,9 +341,9 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("AI Emergency Healthcare & B.E.F.A.S.T.");
-        sub.setTextColor(Color.parseColor("#E0F2FE"));
-        sub.setTextSize(14);
+        sub.setText("SOS 1 km Otomatis · Smartwatch BLE · AI Medico");
+        sub.setTextColor(Color.parseColor("#F1F5F9"));
+        sub.setTextSize(13.5f);
         sub.setPadding(0, 12, 0, 40);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub);
@@ -273,7 +358,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        box.setBackgroundColor(Color.WHITE);
         box.setPadding(64, 64, 64, 64);
 
         TextView title = new TextView(this);
@@ -285,7 +370,7 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView msg = new TextView(this);
-        msg.setText("Pastikan koneksi internet aktif untuk mengakses Medifirst AI & layanan SOS real-time.");
+        msg.setText("Pastikan koneksi internet aktif untuk mengakses Medifirst AI & layanan SOS 1 km real-time.");
         msg.setTextColor(Color.parseColor("#475569"));
         msg.setTextSize(14);
         msg.setPadding(0, 16, 0, 32);
@@ -294,7 +379,7 @@ public class MainActivity extends Activity {
 
         Button retry = new Button(this);
         retry.setText("Coba Muat Ulang");
-        retry.setBackgroundColor(Color.parseColor("#0369A1"));
+        retry.setBackgroundColor(Color.parseColor("#246F8A"));
         retry.setTextColor(Color.WHITE);
         retry.setPadding(48, 24, 48, 24);
         retry.setOnClickListener(v -> {
@@ -320,6 +405,14 @@ public class MainActivity extends Activity {
                 perms.add(p);
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.BLUETOOTH_SCAN);
+            }
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.BLUETOOTH_CONNECT);
+            }
+        }
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS);
@@ -332,7 +425,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_MEDIA_PERMS && pendingWebPermission != null) {
+        if (requestCode == REQ_INITIAL_PERMS) {
+            // Re-sync SosMonitorService so it upgrades to location foreground type once GPS is granted
+            startBackgroundSosMonitorSafely();
+        } else if (requestCode == REQ_MEDIA_PERMS && pendingWebPermission != null) {
             boolean anyGranted = false;
             for (int r : grantResults) {
                 if (r == PackageManager.PERMISSION_GRANTED) {
@@ -350,6 +446,13 @@ public class MainActivity extends Activity {
             pendingGeoCallback.invoke(pendingGeoOrigin, granted, false);
             pendingGeoCallback = null;
             pendingGeoOrigin = null;
+            if (granted) {
+                startBackgroundSosMonitorSafely();
+            }
+        } else if (requestCode == REQ_BLE_PERMS && bleBridge != null) {
+            if (bleBridge.hasBlePermissions()) {
+                bleBridge.connect();
+            }
         }
     }
 
@@ -389,6 +492,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (bleBridge != null) {
+            bleBridge.destroy();
+        }
         if (webView != null) {
             webView.destroy();
         }

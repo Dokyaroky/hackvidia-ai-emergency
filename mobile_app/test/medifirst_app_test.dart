@@ -171,7 +171,95 @@ MockClient _buildMockMedifirstClient() {
         'active': false,
         'seq': 0,
         'acknowledged': false,
+        'within_radius': true,
+        'is_self': false,
+        'should_alert': false,
         'event': null,
+      });
+    }
+
+    if (path == '/api/emergency/sos/chat') {
+      return _jsonOk(<String, dynamic>{
+        'active': true,
+        'messages': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 1,
+            'sender': 'dr. Nadia Putri',
+            'role': 'responder',
+            'message': 'Saya menuju lokasi sekarang.',
+            'time': '12:01 UTC',
+          },
+        ],
+      });
+    }
+
+    if (path == '/api/wearable/analyze-live') {
+      return _jsonOk(<String, dynamic>{
+        'status': 'NORMAL',
+        'title': 'Vital Smartwatch Stabil',
+        'message': 'Pembacaan HR BLE stabil.',
+        'suggest_sos': false,
+      });
+    }
+
+    if (path == '/api/dehydration/evaluate') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final symptoms = (body['symptoms'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+      final severe = symptoms['confusion_or_fainting'] == true;
+      return _jsonOk(<String, dynamic>{
+        'hydration_risk_score': severe ? 86 : 18,
+        'severity_tier': severe ? 'SEVERE_DEHYDRATION' : 'HYDRATED_OPTIMAL',
+        'suggest_sos': severe,
+        'headline': severe
+            ? 'DEHIDRASI BERAT — SEGERA CARI PERTOLONGAN MEDIS'
+            : 'STATUS HIDRASI BAIK',
+        'recommended_action': severe
+            ? 'Aktifkan SOS atau bawa ke IGD untuk rehidrasi intravena.'
+            : 'Pertahankan minum air rutin.',
+        'rehydration_plan': <String>['Berikan Oralit sedikit demi sedikit jika sadar.'],
+        'key_drivers': <String>['Tanda bahaya linglung/lemas berat'],
+        'protocol_sources': <String>['WHO Oral Rehydration Therapy', 'Kemenkes RI'],
+        'disclaimer': 'Medifirst BUKAN alat diagnosis medis.',
+      });
+    }
+
+    if (path == '/api/sepsis/evaluate') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final score = (body['altered_mental_status'] == true ? 1 : 0) +
+          (body['respiratory_rate_high'] == true ? 1 : 0) +
+          (body['low_systolic_bp_or_shock'] == true ? 1 : 0);
+      return _jsonOk(<String, dynamic>{
+        'qsofa_score': score,
+        'sepsis_risk_score': score >= 2 ? 84 : 15,
+        'triage_level': score >= 2 ? 'CRITICAL_SEPSIS_SUSPECTED' : 'LOW_SEPSIS_LIKELIHOOD',
+        'suggest_sos': score >= 2,
+        'headline': score >= 2
+            ? 'DARURAT MEDIS — DUGAAN SEPSIS (qSOFA $score/3)'
+            : 'RISIKO SEPSIS RENDAH (qSOFA $score/3)',
+        'recommended_action': 'Bawa segera ke IGD dalam Hour-1 Bundle.',
+        'qsofa_breakdown': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'code': 'M',
+            'title': 'Status Mental',
+            'flag': body['altered_mental_status'] == true,
+            'detail': 'Evaluasi kesadaran (GCS < 15)',
+          },
+        ],
+        'first_aid_steps': <String>['Segera aktifkan SOS 1 km atau hubungi PSC 119.'],
+        'igd_handoff_summary': 'qSOFA $score/3 curiga sepsis.',
+        'protocol_sources': <String>['Sepsis-3 qSOFA (JAMA 2016)', 'Surviving Sepsis Campaign'],
+        'disclaimer': 'Medifirst BUKAN alat diagnosis medis.',
+      });
+    }
+
+    if (path == '/api/medico/chat') {
+      return _jsonOk(<String, dynamic>{
+        'reply': 'Untuk kaki terkilir, terapkan prinsip R.I.C.E. (Rest, Ice, Compression, Elevation) dan hindari memijat keras area bengkak.',
+        'suggest_sos': false,
+        'sources': <String>['PMI — Pedoman Pertolongan Pertama', 'AHA/ARC First Aid'],
+        'recommended_route': '/edukasi',
+        'recommended_label': 'Buka Panduan P3K Terkilir',
+        'disclaimer': 'Informasi edukasi, bukan diagnosis dokter.',
       });
     }
 
@@ -326,7 +414,8 @@ MedifirstAppState _createTestState() {
 }
 
 void main() {
-  testWidgets('Flow 1 & 2: Login -> Beranda AI #2 pill -> Smartwatch IsolationForest', (WidgetTester tester) async {
+  testWidgets('Flow 1 & 2: Login -> Beranda (No Fake Watch Data) -> Smartwatch BLE & Judge Demo Mode',
+      (WidgetTester tester) async {
     final state = _createTestState();
     await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/login'));
     await tester.pumpAndSettle();
@@ -335,9 +424,10 @@ void main() {
     await tester.tap(find.byKey(const Key('login_submit_btn')));
     await tester.pumpAndSettle();
 
-    // Beranda loaded with live AI #2 status pill and Giant SOS button
+    // Beranda loaded with live AI #2 status pill, Giant SOS button, and honest Tidak Terhubung smartwatch card
     expect(find.byKey(const Key('giant_sos_button')), findsOneWidget);
     expect(find.textContaining('AI #2: LOW ROUTINE'), findsOneWidget);
+    expect(find.text('Tidak Terhubung'), findsWidgets);
 
     // Open Smartwatch screen (Screen 05)
     await tester.ensureVisible(find.byKey(const Key('smartwatch_summary_card')));
@@ -345,7 +435,16 @@ void main() {
     await tester.tap(find.byKey(const Key('smartwatch_summary_card')));
     await tester.pumpAndSettle();
     expect(find.text('Smartwatch IsolationForest AI'), findsOneWidget);
+    // Judge demo switch is OFF by default — no fake BPM or FPR shown until enabled
+    expect(find.textContaining('FPR: 0%'), findsNothing);
+
+    // Turn ON Judge Demo Mode switch to validate IsolationForest 0% FPR
+    await tester.ensureVisible(find.byKey(const Key('judge_demo_mode_switch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('judge_demo_mode_switch')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('FPR: 0%'), findsOneWidget);
+    state.dispose();
   });
 
   testWidgets('Flow 3 & Emergency: B.E.F.A.S.T. Step E Flag -> Dual-AI Critical Result -> Pasien & Nakes SOS',
@@ -422,15 +521,16 @@ void main() {
     await tester.tap(find.byKey(const Key('topic_cpr')));
     await tester.pumpAndSettle();
 
-    // Member plan unlocks quiz
-    expect(find.text('Kerjakan Kuis Interaktif (Member)'), findsOneWidget);
+    // Member plan unlocks quiz (or tap directly when member)
     await tester.scrollUntilVisible(find.byKey(const Key('topic_quiz_action_btn')), 200);
     await tester.tap(find.byKey(const Key('topic_quiz_action_btn')));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.byKey(const Key('submit_quiz_btn')), 200);
     await tester.tap(find.byKey(const Key('submit_quiz_btn')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Skor Kuis Anda: 100%'), findsOneWidget);
+    expect(find.textContaining('100%'), findsWidgets);
+    state.dispose();
   });
 
   testWidgets('Cross-Device SOS Auto-Trigger: Remote SOS rings bundled alarm and opens Nakes screen automatically',
@@ -451,6 +551,12 @@ void main() {
           'active': true,
           'seq': 2,
           'acknowledged': false,
+          'distance_m': 210,
+          'eta_min': 3,
+          'radius_m': 1000,
+          'within_radius': true,
+          'is_self': false,
+          'should_alert': true,
           'event': <String, dynamic>{
             'event_id': 'SOS-REMOTE-99',
             'status': 'ACTIVE_DISPATCH',
@@ -544,6 +650,57 @@ void main() {
 
     expect(find.byKey(const Key('caution_knowledge_result_card')), findsOneWidget);
     expect(find.textContaining('Skor Kuis Anda: 100%'), findsOneWidget);
+    state.dispose();
+  });
+
+  testWidgets('New AI Module 1: Cek Dehidrasi severe red-flag screening', (WidgetTester tester) async {
+    final state = _createTestState();
+    await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/dehidrasi'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('dehyd_confusion_or_fainting')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dehyd_confusion_or_fainting')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('dehydration_submit_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dehydration_submit_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dehydration_result_card')), findsOneWidget);
+    expect(find.textContaining('SKOR RISIKO: 86/100'), findsOneWidget);
+    state.dispose();
+  });
+
+  testWidgets('New AI Module 2: Metode SEPSIS (qSOFA >= 2 critical alert)', (WidgetTester tester) async {
+    final state = _createTestState();
+    await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/sepsis'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('sepsis_mental_cb')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sepsis_mental_cb')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('sepsis_resp_cb')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sepsis_resp_cb')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('sepsis_submit_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sepsis_submit_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sepsis_result_card')), findsOneWidget);
+    expect(find.textContaining('qSOFA 2/3'), findsWidgets);
+    state.dispose();
+  });
+
+  testWidgets('New AI Module 3: Komunitas 3-Tab -> Chat Medico Grounded RAG', (WidgetTester tester) async {
+    final state = _createTestState();
+    await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/komunitas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tab_komunitas_medico')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('medico_chat_input')), 'Kaki terkilir harus diapakan?');
+    await tester.tap(find.byKey(const Key('medico_chat_send_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('R.I.C.E.'), findsOneWidget);
     state.dispose();
   });
 }

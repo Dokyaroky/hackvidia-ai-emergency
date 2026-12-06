@@ -6,7 +6,7 @@ ThemeData buildMedifirstTheme() {
     seedColor: MedifirstColors.brandPrimary,
     primary: MedifirstColors.brandPrimary,
     onPrimary: Colors.white,
-    secondary: MedifirstColors.safeGreen,
+    secondary: MedifirstColors.brandCrimson,
     onSecondary: Colors.white,
     error: MedifirstColors.emergencyRed,
     onError: Colors.white,
@@ -19,7 +19,7 @@ ThemeData buildMedifirstTheme() {
     useMaterial3: true,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: MedifirstColors.bgCanvas,
-    fontFamily: 'Roboto',
+    fontFamily: 'Readex Pro',
     appBarTheme: const AppBarTheme(
       backgroundColor: MedifirstColors.bgSurface,
       foregroundColor: MedifirstColors.textPrimary,
@@ -27,6 +27,7 @@ ThemeData buildMedifirstTheme() {
       scrolledUnderElevation: 0.5,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
+        fontFamily: 'Readex Pro',
         color: MedifirstColors.textPrimary,
         fontSize: 17,
         fontWeight: FontWeight.w700,
@@ -43,18 +44,18 @@ ThemeData buildMedifirstTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: MedifirstColors.bgSurface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      fillColor: MedifirstColors.neutralCard,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: MedifirstColors.borderStrong, width: 1.4),
+        borderRadius: BorderRadius.circular(MedifirstRadius.control),
+        borderSide: const BorderSide(color: MedifirstColors.borderDefault, width: 1.2),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: MedifirstColors.borderStrong, width: 1.4),
+        borderRadius: BorderRadius.circular(MedifirstRadius.control),
+        borderSide: const BorderSide(color: MedifirstColors.borderDefault, width: 1.2),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(MedifirstRadius.control),
         borderSide: const BorderSide(color: MedifirstColors.brandPrimary, width: 1.8),
       ),
       labelStyle: const TextStyle(fontSize: 12.5, color: MedifirstColors.textMuted),
@@ -68,7 +69,11 @@ ThemeData buildMedifirstTheme() {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MedifirstRadius.control),
         ),
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontFamily: 'Readex Pro',
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -80,27 +85,12 @@ ThemeData buildMedifirstTheme() {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MedifirstRadius.control),
         ),
-        textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontFamily: 'Readex Pro',
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+        ),
       ),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: MedifirstColors.bgSurface,
-      indicatorColor: MedifirstColors.brandSoft,
-      labelTextStyle: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return TextStyle(
-          fontSize: 11.5,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-          color: selected ? MedifirstColors.brandPrimary : MedifirstColors.textMuted,
-        );
-      }),
-      iconTheme: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return IconThemeData(
-          color: selected ? MedifirstColors.brandPrimary : MedifirstColors.textMuted,
-          size: 22,
-        );
-      }),
     ),
   );
 }

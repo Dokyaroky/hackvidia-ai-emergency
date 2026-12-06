@@ -777,4 +777,192 @@ def test_cancer_caution_screening_and_knowledge_quiz_api():
     assert len(know["breakdown"]) == 7
 
 
+def test_dehydration_screening_api():
+    r_cat = client.get("/api/dehydration/questions")
+    assert r_cat.status_code == 200
+    assert len(r_cat.json()["urine_color_scale"]) == 8
+
+    # Well-hydrated baseline
+    r_ok = client.post(
+        "/api/dehydration/evaluate",
+        json={"urine_color_level": 2, "symptoms": {}, "hours_since_last_drink": 1.0},
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["severity_tier"] == "TERHIDRASI_BAIK"
+    assert r_ok.json()["suggest_sos"] is False
+
+    # Severe dehydration with confusion + dark urine + live smartwatch tachycardia -> SOS
+    r_sev = client.post(
+        "/api/dehydration/evaluate",
+        json={
+            "urine_color_level": 8,
+            "symptoms": {"confusion_or_fainting": True, "low_urine_output": True, "fluid_loss_event": True},
+            "hours_since_last_drink": 10.0,
+            "live_heart_rate_bpm": 122.0,
+            "baseline_resting_hr": 72.0,
+            "age": 70,
+        },
+    )
+    assert r_sev.status_code == 200
+    sev = r_sev.json()
+    assert sev["severity_tier"] == "DEHIDRASI_BERAT_DARURAT"
+    assert sev["suggest_sos"] is True
+    assert sev["smartwatch_hr_used"] is True
+
+
+def test_sepsis_qsofa_screening_api():
+    r_cat = client.get("/api/sepsis/questions")
+    assert r_cat.status_code == 200
+    assert len(r_cat.json()["qsofa_criteria"]) == 3
+
+    # qSOFA 0 -> Low risk
+    r_low = client.post("/api/sepsis/evaluate", json={"temperature_c": 36.8})
+    assert r_low.status_code == 200
+    assert r_low.json()["qsofa_score"] == 0
+    assert r_low.json()["suggest_sos"] is False
+
+    # qSOFA >= 2 + live smartwatch tachycardia/hypoxemia -> HIGH_SEPSIS_ALERT_SOS
+    r_high = client.post(
+        "/api/sepsis/evaluate",
+        json={
+            "altered_mental_status": True,
+            "respiratory_rate_high": True,
+            "systolic_bp_mmhg": 92.0,
+            "temperature_c": 39.2,
+            "live_heart_rate_bpm": 118.0,
+            "live_spo2_pct": 89.0,
+            "infection_sources": ["respiratory"],
+            "age": 68,
+            "immunocompromised_or_diabetes": True,
+        },
+    )
+    assert r_high.status_code == 200
+    high = r_high.json()
+    assert high["qsofa_score"] == 3
+    assert high["triage_level"] == "HIGH_SEPSIS_ALERT_SOS"
+    assert high["suggest_sos"] is True
+
+
+def test_medico_grounded_rag_and_guardrails():
+    r_topics = client.get("/api/medico/topics")
+    assert r_topics.status_code == 200
+    assert len(r_topics.json()["topics"]) >= 12
+
+    # Sprain / terkilir consultation query (non-emergency)
+    r_sprain = client.post(
+        "/api/medico/chat",
+        json={"message": "kaki saya terkilir dan agak bengkak saat berjalan, harus bagaimana?"},
+    )
+    assert r_sprain.status_code == 200
+    sp = r_sprain.json()
+    assert sp["matched_topic"] == "sprain_rice"
+    assert sp["emergency_mode"] is False
+    assert "PMI" in sp["sources"]
+
+    # Stroke emergency query + Anticoagulant Medical ID guardrail
+    r_emerg = client.post(
+        "/api/medico/chat",
+        json={
+            "message": "ayah saya tiba-tiba wajah mencong dan bicara pelo seperti stroke",
+            "medical_profile": {"anticoagulants": True, "insulin_or_sulfonylurea": True},
+        },
+    )
+    assert r_emerg.status_code == 200
+    em = r_emerg.json()
+    assert em["emergency_mode"] is True
+    assert em["suggest_sos"] is True
+    assert len(em["medical_guardrails"]) >= 2
+
+
+def test_wearable_live_ble_stream_analysis():
+    # Empty stream -> NO_DATA
+    r_empty = client.post("/api/wearable/analyze-live", json={"readings": []})
+    assert r_empty.status_code == 200
+    assert r_empty.json()["status"] == "NO_DATA"
+
+    # Normal resting BLE readings -> NORMAL
+    r_ok = client.post(
+        "/api/wearable/analyze-live",
+        json={
+            "baseline_resting_hr": 72.0,
+            "readings": [
+                {"timestamp": "19:00:01", "heart_rate_bpm": 74.0, "spo2_pct": 98.0},
+                {"timestamp": "19:00:05", "heart_rate_bpm": 75.0, "spo2_pct": 98.0},
+                {"timestamp": "19:00:10", "heart_rate_bpm": 73.0, "spo2_pct": 99.0},
+            ],
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["status"] == "NORMAL"
+    assert r_ok.json()["suggest_sos"] is False
+
+    # Sustained resting tachycardia + low SpO2 -> CRITICAL_SOS
+    r_crit = client.post(
+        "/api/wearable/analyze-live",
+        json={
+            "baseline_resting_hr": 70.0,
+            "readings": [
+                {"timestamp": "19:01:00", "heart_rate_bpm": 136.0, "spo2_pct": 88.0, "activity_spm": 1.0},
+                {"timestamp": "19:01:05", "heart_rate_bpm": 140.0, "spo2_pct": 87.0, "activity_spm": 1.0},
+            ],
+        },
+    )
+    assert r_crit.status_code == 200
+    assert r_crit.json()["status"] == "CRITICAL_SOS"
+    assert r_crit.json()["suggest_sos"] is True
+
+
+def test_sos_1km_haversine_radius_and_chat():
+    # Trigger SOS at ITB Bandung (-6.8915, 107.6107) from phone A
+    r_trig = client.post(
+        "/api/emergency/sos",
+        json={
+            "trigger_source": "Hold SOS Button",
+            "lat": -6.8915,
+            "lng": 107.6107,
+            "sender_device_id": "phone-A",
+        },
+    )
+    assert r_trig.status_code == 200
+
+    # Phone A itself must NOT self-alert
+    r_self = client.get(
+        "/api/emergency/sos/active",
+        params={"lat": -6.8915, "lng": 107.6107, "radius_m": 1000, "device_id": "phone-A"},
+    )
+    assert r_self.json()["is_self"] is True
+    assert r_self.json()["should_alert"] is False
+
+    # Phone B 350m away (~0.003 deg north) -> within 1 km -> MUST alert!
+    r_near = client.get(
+        "/api/emergency/sos/active",
+        params={"lat": -6.8883, "lng": 107.6107, "radius_m": 1000, "device_id": "phone-B"},
+    )
+    near = r_near.json()
+    assert near["within_radius"] is True
+    assert near["should_alert"] is True
+    assert 200 <= near["distance_m"] <= 500
+
+    # Phone C 3.5 km away -> outside 1 km -> MUST NOT alert!
+    r_far = client.get(
+        "/api/emergency/sos/active",
+        params={"lat": -6.8600, "lng": 107.6107, "radius_m": 1000, "device_id": "phone-C"},
+    )
+    far = r_far.json()
+    assert far["within_radius"] is False
+    assert far["should_alert"] is False
+    assert far["distance_m"] > 3000
+
+    # Cross-device emergency chat works
+    r_chat = client.post(
+        "/api/emergency/sos/chat",
+        json={"sender": "Budi", "role": "patient", "message": "Saya di lantai 2 dekat lobi"},
+    )
+    assert r_chat.status_code == 200
+    assert any("lantai 2" in m["message"] for m in r_chat.json()["messages"])
+
+    client.post("/api/emergency/sos/clear")
+
+
+
 

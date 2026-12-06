@@ -7,6 +7,8 @@ class MedicalProfile {
     this.emergencyContact = 'Siti Rahma (Istri) · 0812-3456-7890',
     this.age = 68,
     this.sex = 'male',
+    this.heightCm = 168,
+    this.weightKg = 77,
     this.bmi = 27.4,
     this.avgGlucoseMgDl = 178,
     this.cholesterolMgDl = 225,
@@ -33,6 +35,8 @@ class MedicalProfile {
   final String emergencyContact;
   final double age;
   final String sex;
+  final double heightCm;
+  final double weightKg;
   final double bmi;
   final double avgGlucoseMgDl;
   final double cholesterolMgDl;
@@ -84,6 +88,8 @@ class MedicalProfile {
     String? emergencyContact,
     double? age,
     String? sex,
+    double? heightCm,
+    double? weightKg,
     double? bmi,
     double? avgGlucoseMgDl,
     double? cholesterolMgDl,
@@ -110,7 +116,12 @@ class MedicalProfile {
       emergencyContact: emergencyContact ?? this.emergencyContact,
       age: age ?? this.age,
       sex: sex ?? this.sex,
-      bmi: bmi ?? this.bmi,
+      heightCm: heightCm ?? this.heightCm,
+      weightKg: weightKg ?? this.weightKg,
+      bmi: bmi ??
+          ((heightCm != null || weightKg != null)
+              ? ((weightKg ?? this.weightKg) / (((heightCm ?? this.heightCm) / 100) * ((heightCm ?? this.heightCm) / 100)))
+              : this.bmi),
       avgGlucoseMgDl: avgGlucoseMgDl ?? this.avgGlucoseMgDl,
       cholesterolMgDl: cholesterolMgDl ?? this.cholesterolMgDl,
       baselineRestingHr: baselineRestingHr ?? this.baselineRestingHr,
@@ -161,6 +172,8 @@ class MedicalProfile {
         'email': email,
         'bloodType': bloodType,
         'emergencyContact': emergencyContact,
+        'heightCm': heightCm,
+        'weightKg': weightKg,
       };
 
   factory MedicalProfile.fromStorageJson(Map<String, dynamic> json) {
@@ -175,6 +188,8 @@ class MedicalProfile {
       emergencyContact: (json['emergencyContact'] as String?) ?? 'Siti Rahma (Istri) · 0812-3456-7890',
       age: (json['age'] as num?)?.toDouble() ?? 68,
       sex: (json['sex'] as String?) ?? 'male',
+      heightCm: (json['heightCm'] as num?)?.toDouble() ?? 168,
+      weightKg: (json['weightKg'] as num?)?.toDouble() ?? 77,
       bmi: (json['bmi'] as num?)?.toDouble() ?? 27.4,
       avgGlucoseMgDl: (json['avg_glucose_mg_dl'] as num?)?.toDouble() ?? 178,
       cholesterolMgDl: (json['cholesterol_mg_dl'] as num?)?.toDouble() ?? 225,

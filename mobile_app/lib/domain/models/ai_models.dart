@@ -440,6 +440,11 @@ class ActiveSosStatus {
     required this.seq,
     required this.acknowledged,
     this.acknowledgedBy,
+    this.distanceM,
+    this.etaMin,
+    this.withinRadius = true,
+    this.isSelf = false,
+    this.shouldAlert = true,
     this.event,
   });
 
@@ -447,17 +452,30 @@ class ActiveSosStatus {
   final int seq;
   final bool acknowledged;
   final String? acknowledgedBy;
+  final int? distanceM;
+  final int? etaMin;
+  final bool withinRadius;
+  final bool isSelf;
+  final bool shouldAlert;
   final SosDispatchResult? event;
 
   factory ActiveSosStatus.fromJson(Map<String, dynamic> json) {
+    final active = (json['active'] as bool?) ?? false;
     final ack = (json['acknowledged'] as bool?) ?? false;
     final ackBy = json['acknowledged_by'] as String?;
     final evRaw = json['event'];
+    final within = (json['within_radius'] as bool?) ?? true;
+    final self = (json['is_self'] as bool?) ?? false;
     return ActiveSosStatus(
-      active: (json['active'] as bool?) ?? false,
+      active: active,
       seq: (json['seq'] as num?)?.toInt() ?? 0,
       acknowledged: ack,
       acknowledgedBy: ackBy,
+      distanceM: (json['distance_m'] as num?)?.toInt(),
+      etaMin: (json['eta_min'] as num?)?.toInt(),
+      withinRadius: within,
+      isSelf: self,
+      shouldAlert: (json['should_alert'] as bool?) ?? (active && !ack && !self && within),
       event: evRaw is Map<String, dynamic>
           ? SosDispatchResult.fromJson(evRaw, acknowledged: ack, acknowledgedBy: ackBy)
           : null,

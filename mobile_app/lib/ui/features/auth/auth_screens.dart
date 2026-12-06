@@ -25,60 +25,61 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: MedifirstColors.brandPrimary,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              const Spacer(),
-              Container(
-                width: 96,
-                height: 96,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: MedifirstColors.brandSoft,
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 2),
-                  boxShadow: const <BoxShadow>[
-                    BoxShadow(color: Color(0x28000000), blurRadius: 16, offset: Offset(0, 6)),
-                  ],
-                ),
-                child: Image.asset(
-                  'assets/medifirst_icon.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Medifirst',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Respons Darurat Medis Berbasis AI\nB.E.F.A.S.T. · Smartwatch AI · Dual-AI Holistik',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFFE0F2FE), fontSize: 13.5, height: 1.45),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: MedifirstColors.brandPrimary,
+      body: Container(
+        decoration: const BoxDecoration(gradient: MedifirstColors.brandGradient),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                const Spacer(),
+                Container(
+                  width: 100,
+                  height: 100,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8)),
+                    ],
                   ),
-                  onPressed: () => context.go('/login'),
-                  child: const Text('Mulai Sekarang →'),
+                  child: Image.asset(
+                    'assets/medifirst_icon.png',
+                    fit: BoxFit.contain,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 18),
+                const Text(
+                  'Medifirst',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Respons Darurat Medis 1 km · Smartwatch BLE\nB.E.F.A.S.T. · Dehidrasi · SEPSIS · Asisten Medico',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13, height: 1.45),
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: MedifirstColors.brandCrimson,
+                    ),
+                    onPressed: () => context.go('/login'),
+                    child: const Text('Mulai Sekarang →'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -268,6 +269,8 @@ class RegisterProfileScreen extends StatefulWidget {
 class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
   late TextEditingController _nameCtrl;
   late TextEditingController _ageCtrl;
+  late TextEditingController _heightCtrl;
+  late TextEditingController _weightCtrl;
   late TextEditingController _bloodCtrl;
   late TextEditingController _bpSysCtrl;
   late TextEditingController _bpDiaCtrl;
@@ -290,6 +293,8 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
     final p = widget.state.profile;
     _nameCtrl = TextEditingController(text: p.fullName);
     _ageCtrl = TextEditingController(text: p.age.round().toString());
+    _heightCtrl = TextEditingController(text: p.heightCm.round().toString());
+    _weightCtrl = TextEditingController(text: p.weightKg.round().toString());
     _bloodCtrl = TextEditingController(text: p.bloodType);
     _bpSysCtrl = TextEditingController(text: p.baselineSystolicBp.round().toString());
     _bpDiaCtrl = TextEditingController(text: p.baselineDiastolicBp.round().toString());
@@ -310,6 +315,8 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _ageCtrl.dispose();
+    _heightCtrl.dispose();
+    _weightCtrl.dispose();
     _bloodCtrl.dispose();
     _bpSysCtrl.dispose();
     _bpDiaCtrl.dispose();
@@ -327,6 +334,8 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
     final updated = widget.state.profile.copyWith(
       fullName: _nameCtrl.text.trim().isEmpty ? 'Budi Santoso' : _nameCtrl.text.trim(),
       age: double.tryParse(_ageCtrl.text.trim()) ?? 68,
+      heightCm: double.tryParse(_heightCtrl.text.trim()) ?? 168,
+      weightKg: double.tryParse(_weightCtrl.text.trim()) ?? 70,
       bloodType: _bloodCtrl.text.trim().isEmpty ? 'O+' : _bloodCtrl.text.trim(),
       baselineSystolicBp: double.tryParse(_bpSysCtrl.text.trim()) ?? 146,
       baselineDiastolicBp: double.tryParse(_bpDiaCtrl.text.trim()) ?? 90,
@@ -383,6 +392,26 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
                         child: TextField(
                           controller: _bloodCtrl,
                           decoration: const InputDecoration(labelText: 'Gol. Darah'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          controller: _heightCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Tinggi Badan (cm)'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _weightCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Berat Badan (kg)'),
                         ),
                       ),
                     ],

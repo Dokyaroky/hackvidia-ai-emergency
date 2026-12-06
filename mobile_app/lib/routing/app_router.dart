@@ -7,9 +7,11 @@ import '../ui/features/auth/auth_screens.dart';
 import '../ui/features/community/community_screens.dart';
 import '../ui/features/education/befast_runner_screen.dart';
 import '../ui/features/education/cancer_caution_quiz_screen.dart';
+import '../ui/features/education/dehydration_screen.dart';
 import '../ui/features/education/dual_ai_result_screen.dart';
 import '../ui/features/education/edukasi_screens.dart';
 import '../ui/features/education/melanoma_abcde_screen.dart';
+import '../ui/features/education/sepsis_screen.dart';
 import '../ui/features/emergency/emergency_screens.dart';
 import '../ui/features/home/beranda_screen.dart';
 import '../ui/features/home/smartwatch_screen.dart';
@@ -89,6 +91,14 @@ GoRouter createMedifirstRouter(
         builder: (context, _) => SosNakesScreen(state: state),
       ),
       GoRoute(
+        path: '/sos-call',
+        builder: (context, _) => EmergencyCallScreen(state: state),
+      ),
+      GoRoute(
+        path: '/sos-chat',
+        builder: (context, _) => EmergencyChatScreen(state: state),
+      ),
+      GoRoute(
         path: '/p3k',
         builder: (context, _) => AksiP3kScreen(state: state),
       ),
@@ -107,6 +117,14 @@ GoRouter createMedifirstRouter(
       GoRoute(
         path: '/caution-quiz',
         builder: (context, _) => CancerCautionQuizScreen(state: state),
+      ),
+      GoRoute(
+        path: '/dehidrasi',
+        builder: (context, _) => DehydrationScreen(state: state),
+      ),
+      GoRoute(
+        path: '/sepsis',
+        builder: (context, _) => SepsisScreen(state: state),
       ),
       GoRoute(
         path: '/hasil-ai',

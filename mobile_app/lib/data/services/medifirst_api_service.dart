@@ -198,6 +198,7 @@ class MedifirstApiService {
     double lat = -6.8915,
     double lng = 107.6107,
     String locationLabel = 'Kawasan Kampus Pilot (Bandung)',
+    String? senderDeviceId,
     Map<String, dynamic>? patientSummary,
   }) async {
     final res = await _client.post(
@@ -209,23 +210,187 @@ class MedifirstApiService {
         'lng': lng,
         'location_label': locationLabel,
         'notes': notes,
+        if (senderDeviceId != null) 'sender_device_id': senderDeviceId,
         if (patientSummary != null) 'patient_summary': patientSummary,
       }),
     );
     return SosDispatchResult.fromJson(_decodeJson(res, 'SOS Dispatch'));
   }
 
-  /// GET /api/emergency/sos/active
-  Future<ActiveSosStatus> fetchActiveSos() async {
+  /// GET /api/emergency/sos/active (with real 1 km Haversine GPS filtering)
+  Future<ActiveSosStatus> fetchActiveSos({
+    double? lat,
+    double? lng,
+    double radiusM = 1000.0,
+    String? deviceId,
+  }) async {
     final ts = DateTime.now().millisecondsSinceEpoch;
+    final qp = <String, String>{
+      '_t': '$ts',
+      if (lat != null) 'lat': lat.toStringAsFixed(6),
+      if (lng != null) 'lng': lng.toStringAsFixed(6),
+      if (lat != null && lng != null) 'radius_m': radiusM.toStringAsFixed(0),
+      if (deviceId != null) 'device_id': deviceId,
+    };
+    final uri = _uri('/api/emergency/sos/active').replace(queryParameters: qp);
     final res = await _client.get(
-      _uri('/api/emergency/sos/active?_t=$ts'),
+      uri,
       headers: const <String, String>{
         'Accept': 'application/json',
         'Cache-Control': 'no-cache',
       },
     );
     return ActiveSosStatus.fromJson(_decodeJson(res, 'Active SOS Poll'));
+  }
+
+  /// GET /api/emergency/sos/chat
+  Future<List<Map<String, dynamic>>> fetchSosChat() async {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final res = await _client.get(
+      _uri('/api/emergency/sos/chat?_t=$ts'),
+      headers: const <String, String>{'Accept': 'application/json', 'Cache-Control': 'no-cache'},
+    );
+    final data = _decodeJson(res, 'SOS Chat');
+    return (data['messages'] as List<dynamic>? ?? <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  /// POST /api/emergency/sos/chat
+  Future<List<Map<String, dynamic>>> sendSosChatMessage({
+    required String sender,
+    required String role,
+    required String message,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/emergency/sos/chat'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'sender': sender,
+        'role': role,
+        'message': message,
+      }),
+    );
+    final data = _decodeJson(res, 'SOS Chat Send');
+    return (data['messages'] as List<dynamic>? ?? <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  /// POST /api/wearable/analyze-live
+  Future<Map<String, dynamic>> analyzeLiveWearableStream({
+    required List<Map<String, dynamic>> readings,
+    required double baselineRestingHr,
+    bool betaBlockers = false,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/wearable/analyze-live'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'readings': readings,
+        'baseline_resting_hr': baselineRestingHr,
+        'beta_blockers': betaBlockers,
+      }),
+    );
+    return _decodeJson(res, 'Live BLE IsolationForest');
+  }
+
+  /// GET /api/dehydration/questions
+  Future<Map<String, dynamic>> fetchDehydrationCatalog() async {
+    final res = await _client.get(
+      _uri('/api/dehydration/questions'),
+      headers: const <String, String>{'Accept': 'application/json'},
+    );
+    return _decodeJson(res, 'Cek Dehidrasi Catalog');
+  }
+
+  /// POST /api/dehydration/evaluate
+  Future<Map<String, dynamic>> evaluateDehydration({
+    required int urineColorLevel,
+    required Map<String, bool> symptoms,
+    required double hoursSinceLastDrink,
+    double? liveHeartRateBpm,
+    required double baselineRestingHr,
+    double? age,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/dehydration/evaluate'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'urine_color_level': urineColorLevel,
+        'symptoms': symptoms,
+        'hours_since_last_drink': hoursSinceLastDrink,
+        if (liveHeartRateBpm != null) 'live_heart_rate_bpm': liveHeartRateBpm,
+        'baseline_resting_hr': baselineRestingHr,
+        if (age != null) 'age': age,
+      }),
+    );
+    return _decodeJson(res, 'Cek Dehidrasi Evaluate');
+  }
+
+  /// GET /api/sepsis/questions
+  Future<Map<String, dynamic>> fetchSepsisCatalog() async {
+    final res = await _client.get(
+      _uri('/api/sepsis/questions'),
+      headers: const <String, String>{'Accept': 'application/json'},
+    );
+    return _decodeJson(res, 'Metode SEPSIS Catalog');
+  }
+
+  /// POST /api/sepsis/evaluate
+  Future<Map<String, dynamic>> evaluateSepsisQsofa({
+    required bool alteredMentalStatus,
+    required bool respiratoryRateHigh,
+    required bool lowSystolicBpOrShock,
+    double? systolicBpMmhg,
+    double? respiratoryRateBpm,
+    double? temperatureC,
+    double? liveHeartRateBpm,
+    double? liveSpo2Pct,
+    List<String> infectionSources = const <String>[],
+    bool chillsOrMottledSkin = false,
+    bool noUrine12h = false,
+    double? age,
+    bool immunocompromisedOrDiabetes = false,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/sepsis/evaluate'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'altered_mental_status': alteredMentalStatus,
+        'respiratory_rate_high': respiratoryRateHigh,
+        'low_systolic_bp_or_shock': lowSystolicBpOrShock,
+        if (systolicBpMmhg != null) 'systolic_bp_mmhg': systolicBpMmhg,
+        if (respiratoryRateBpm != null) 'respiratory_rate_bpm': respiratoryRateBpm,
+        if (temperatureC != null) 'temperature_c': temperatureC,
+        if (liveHeartRateBpm != null) 'live_heart_rate_bpm': liveHeartRateBpm,
+        if (liveSpo2Pct != null) 'live_spo2_pct': liveSpo2Pct,
+        'infection_sources': infectionSources,
+        'chills_or_mottled_skin': chillsOrMottledSkin,
+        'no_urine_12h': noUrine12h,
+        if (age != null) 'age': age,
+        'immunocompromised_or_diabetes': immunocompromisedOrDiabetes,
+      }),
+    );
+    return _decodeJson(res, 'Metode SEPSIS Evaluate');
+  }
+
+  /// POST /api/medico/chat
+  Future<Map<String, dynamic>> sendMedicoChat({
+    required String message,
+    bool emergencyMode = false,
+    Map<String, dynamic>? medicalProfile,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/medico/chat'),
+      headers: _jsonHeaders,
+      body: jsonEncode(<String, dynamic>{
+        'message': message,
+        'emergency_mode': emergencyMode,
+        if (medicalProfile != null) 'medical_profile': medicalProfile,
+      }),
+    );
+    return _decodeJson(res, 'Asisten AI Medico');
   }
 
   /// POST /api/emergency/sos/acknowledge

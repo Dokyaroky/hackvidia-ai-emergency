@@ -162,8 +162,20 @@ def ensure_keystore() -> None:
     )
 
 
+def bundle_raw_audio() -> None:
+    """Copy the emergency SOS alarm MP3 into res/raw/sos_alarm.mp3 for offline background ringing."""
+    src_mp3 = ROOT / "mobile_app" / "web" / "audio" / "sos_alarm.mp3"
+    if not src_mp3.exists():
+        raise FileNotFoundError(f"Missing SOS alarm audio source: {src_mp3}")
+    raw_dir = RES_DIR / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src_mp3, raw_dir / "sos_alarm.mp3")
+    print(f"Bundled native SOS alarm audio ({src_mp3.stat().st_size // 1024} KB) into res/raw/sos_alarm.mp3.", flush=True)
+
+
 def build_apk() -> pathlib.Path:
     generate_medifirst_icons()
+    bundle_raw_audio()
     ensure_keystore()
 
     if BUILD_DIR.exists():

@@ -89,7 +89,7 @@ class SeverityBadge extends StatelessWidget {
   }
 }
 
-class GiantSosButton extends StatelessWidget {
+class GiantSosButton extends StatefulWidget {
   const GiantSosButton({
     super.key,
     required this.onPressed,
@@ -100,66 +100,85 @@ class GiantSosButton extends StatelessWidget {
   final bool isLoading;
 
   @override
+  State<GiantSosButton> createState() => _GiantSosButtonState();
+}
+
+class _GiantSosButtonState extends State<GiantSosButton> {
+  bool _holding = false;
+
+  @override
   Widget build(BuildContext context) {
     return Center(
       child: Column(
         children: <Widget>[
           GestureDetector(
             key: const Key('giant_sos_button'),
-            onTap: isLoading ? null : onPressed,
-            child: Container(
-              width: 146,
-              height: 146,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: MedifirstColors.emergencySoft,
-                border: Border.all(color: MedifirstColors.emergencyBorder, width: 2),
-              ),
-              padding: const EdgeInsets.all(12),
+            onTap: widget.isLoading ? null : widget.onPressed,
+            onLongPressStart: widget.isLoading ? null : (_) => setState(() => _holding = true),
+            onLongPressEnd: (_) {
+              if (_holding && !widget.isLoading) {
+                setState(() => _holding = false);
+                widget.onPressed();
+              }
+            },
+            onLongPressCancel: () => setState(() => _holding = false),
+            child: AnimatedScale(
+              duration: const Duration(milliseconds: 140),
+              scale: _holding ? 0.94 : 1.0,
               child: Container(
+                width: 176,
+                height: 176,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: MedifirstColors.emergencyRed,
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: MedifirstColors.emergencyRed.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  color: MedifirstColors.brandCrimson.withValues(alpha: _holding ? 0.22 : 0.12),
                 ),
-                alignment: Alignment.center,
-                child: isLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Text(
-                            'SOS',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.4,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'DARURAT 1 KM',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                padding: const EdgeInsets.all(14),
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: MedifirstColors.brandCrimson,
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: MedifirstColors.brandCrimson.withValues(alpha: 0.35),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: widget.isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Text(
+                              'SOS',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 40,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.8,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'DARURAT 1 KM',
+                              style: TextStyle(
+                                color: Color(0xFFFFDCDC),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           const Text(
-            'Tekan untuk menyiarkan SOS radius 1 km + Puskesmas/PSC 119',
+            'Ketuk atau tahan 3 detik untuk mengaktifkan SOS radius 1 km',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 11.5,

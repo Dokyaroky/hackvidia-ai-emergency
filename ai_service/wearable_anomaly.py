@@ -302,3 +302,133 @@ def run_wearable_scenario(scenario_name: str) -> Dict[str, Any]:
     result = _DETECTOR.analyze_series(pts)
     result["scenario"] = {"id": scenario_name, "title": title, "description": desc}
     return result
+
+
+def analyze_live_wearable_stream(
+    readings: List[Dict[str, Any]],
+    baseline_resting_hr: float = 72.0,
+    beta_blockers: bool = False,
+) -> Dict[str, Any]:
+    """Run IsolationForest + context-aware clinical safety gates on REAL BLE smartwatch telemetry."""
+    if not readings:
+        return {
+            "connected_readings_count": 0,
+            "status": "NO_DATA",
+            "title": "Belum Ada Data Smartwatch",
+            "message": "Hubungkan smartwatch Bluetooth (BLE) untuk mulai menganalisis detak jantung secara real-time.",
+            "suggest_sos": False,
+            "latest_hr_bpm": None,
+            "latest_spo2_pct": None,
+            "anomaly_score": 0.0,
+            "points": [],
+            "disclaimer": CLINICAL_DISCLAIMER,
+        }
+
+    expected_rest_hr = float(baseline_resting_hr or (60.0 if beta_blockers else 72.0))
+    rows = []
+    scored_points: List[Dict[str, Any]] = []
+    pred_flags: List[int] = []
+
+    for idx, r in enumerate(readings):
+        hr = float(r.get("heart_rate_bpm", expected_rest_hr))
+        spo2_raw = r.get("spo2_pct")
+        spo2 = float(spo2_raw) if (spo2_raw is not None and float(spo2_raw) > 0) else 98.0
+        act = float(r.get("activity_spm", 2.0))
+        qual = float(r.get("signal_quality", 0.95))
+        hr_above_exp = hr - (expected_rest_hr + 0.52 * act)
+        rows.append(
+            {
+                "heart_rate_bpm": hr,
+                "spo2_pct": spo2,
+                "activity_spm": act,
+                "hr_above_expected": hr_above_exp,
+            }
+        )
+
+    X = pd.DataFrame(rows)[_DETECTOR.feature_cols]
+    raw_scores = -_DETECTOR.model.decision_function(X)
+    iso_preds = _DETECTOR.model.predict(X)
+
+    for idx, r in enumerate(readings):
+        hr = rows[idx]["heart_rate_bpm"]
+        spo2_raw = r.get("spo2_pct")
+        has_spo2 = spo2_raw is not None and float(spo2_raw) > 0
+        spo2 = float(spo2_raw) if has_spo2 else None
+        act = rows[idx]["activity_spm"]
+        qual = float(r.get("signal_quality", 0.95))
+        hr_above_exp = rows[idx]["hr_above_expected"]
+        score = round(float(raw_scores[idx]), 4)
+
+        if qual < 0.65:
+            status, alert, reason = "POOR_SIGNAL", 0, "Kualitas sinyal sensor BLE rendah — diabaikan."
+        elif act >= 85.0 and (spo2 is None or spo2 >= 94.0) and 105.0 <= hr <= 180.0:
+            status, alert, reason = "EXERCISE_NORMAL", 0, "Detak jantung meningkat normal sesuai aktivitas fisik."
+        else:
+            is_ml_anom = int(iso_preds[idx] == -1)
+            is_hr_crit = act < 20.0 and (hr >= expected_rest_hr + 38.0 or hr <= max(38.0, expected_rest_hr - 28.0))
+            is_spo2_crit = spo2 is not None and spo2 < 92.0
+            if (is_ml_anom and abs(hr_above_exp) > 25.0) or is_hr_crit or is_spo2_crit:
+                reasons = []
+                if is_hr_crit:
+                    reasons.append(f"HR {hr:.0f} bpm menyimpang jauh dari baseline ({expected_rest_hr:.0f} bpm)")
+                if is_spo2_crit and spo2 is not None:
+                    reasons.append(f"SpO₂ turun ke {spo2:.0f}% (<92%)")
+                if not reasons:
+                    reasons.append("Pola multivariat anomali (IsolationForest)")
+                status, alert, reason = "ANOMALY_ALERT", 1, "; ".join(reasons)
+            else:
+                status, alert, reason = "NORMAL", 0, "Dalam rentang baseline personal normal."
+
+        pred_flags.append(alert)
+        scored_points.append(
+            {
+                "index": idx,
+                "timestamp": str(r.get("timestamp", "")),
+                "heart_rate_bpm": round(hr, 1),
+                "spo2_pct": round(spo2, 1) if spo2 is not None else None,
+                "activity_spm": round(act, 1),
+                "signal_quality": round(qual, 2),
+                "predicted_alert": alert,
+                "status": status,
+                "anomaly_score": score,
+                "reason": reason,
+            }
+        )
+
+    sustained_crit = _max_consecutive(pred_flags) >= 2
+    latest = scored_points[-1]
+    if sustained_crit:
+        overall_status = "CRITICAL_SOS"
+        title = "ANOMALI VITAL KONSISTEN TERDETEKSI!"
+        message = (
+            f"Smartwatch mencatat anomali berturut-turut ({latest['reason']}). "
+            "Konfirmasi kondisi Anda atau biarkan SOS otomatis aktif."
+        )
+        suggest_sos = True
+    elif any(pred_flags):
+        overall_status = "WARNING"
+        title = "Fluktuasi Singkat Terdeteksi"
+        message = f"Pembacaan terbaru perlu dipantau ({latest['reason']}). Belum memicu SOS otomatis."
+        suggest_sos = False
+    else:
+        overall_status = "NORMAL"
+        title = "Normal — Terpantau Real-Time"
+        message = (
+            f"Detak jantung {latest['heart_rate_bpm']:.0f} bpm sesuai baseline istirahat personal "
+            f"({expected_rest_hr:.0f} bpm)."
+        )
+        suggest_sos = False
+
+    return {
+        "connected_readings_count": len(scored_points),
+        "status": overall_status,
+        "title": title,
+        "message": message,
+        "suggest_sos": suggest_sos,
+        "latest_hr_bpm": latest["heart_rate_bpm"],
+        "latest_spo2_pct": latest["spo2_pct"],
+        "anomaly_score": latest["anomaly_score"],
+        "baseline_resting_hr_bpm": round(expected_rest_hr, 1),
+        "points": scored_points[-60:],
+        "disclaimer": CLINICAL_DISCLAIMER,
+    }

@@ -95,6 +95,7 @@ class MedifirstRepository {
     double lat = -6.8915,
     double lng = 107.6107,
     String locationLabel = 'Kawasan Kampus Pilot (Bandung)',
+    String? senderDeviceId,
     Map<String, dynamic>? patientSummary,
   }) =>
       apiService.triggerSos(
@@ -103,10 +104,22 @@ class MedifirstRepository {
         lat: lat,
         lng: lng,
         locationLabel: locationLabel,
+        senderDeviceId: senderDeviceId,
         patientSummary: patientSummary,
       );
 
-  Future<ActiveSosStatus> fetchActiveSos() => apiService.fetchActiveSos();
+  Future<ActiveSosStatus> fetchActiveSos({
+    double? lat,
+    double? lng,
+    double radiusM = 1000.0,
+    String? deviceId,
+  }) =>
+      apiService.fetchActiveSos(
+        lat: lat,
+        lng: lng,
+        radiusM: radiusM,
+        deviceId: deviceId,
+      );
 
   Future<ActiveSosStatus> acknowledgeActiveSos({String? responderName}) =>
       apiService.acknowledgeActiveSos(
