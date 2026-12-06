@@ -41,8 +41,8 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
 
-    private static final String APP_URL = "https://medifirst-app-production.up.railway.app/";
-    private static final String APP_HOST = "medifirst-app-production.up.railway.app";
+    private static final String APP_URL = "https://medifirst.up.railway.app/";
+    private static final String APP_HOST = "medifirst.up.railway.app";
 
     private static final int REQ_INITIAL_PERMS = 1001;
     private static final int REQ_MEDIA_PERMS = 1002;
