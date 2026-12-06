@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/templates/templates.dart';
 import '../../core/widgets/common_widgets.dart';
 
 /// Screen 18 — C.A.U.T.I.O.N. Cancer Warning Signs Screening & Interactive 7-Question Quiz
@@ -116,53 +117,71 @@ class _CancerCautionQuizScreenState extends State<CancerCautionQuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Kuis Kanker C.A.U.T.I.O.N.')),
+    return MedifirstSubScreenScaffold(
+      title: 'Metode CAUTION',
+      activeNavTab: 1,
+      scrollable: !_loadingCatalog,
       body: _loadingCatalog
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  // Intro Banner
-                  const MedifirstCard(
-                    backgroundColor: MedifirstColors.brandSoft,
-                    borderColor: MedifirstColors.brandSoftBorder,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Kenali 7 Tanda Bahaya Kanker (C.A.U.T.I.O.N.)',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: MedifirstColors.brandHover,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Acuan American Cancer Society: evaluasi gejala dini pribadi dan uji pemahaman tanda bahaya kanker melalui kuis interaktif.',
-                          style: TextStyle(fontSize: 11.5, color: MedifirstColors.textSecondary, height: 1.35),
-                        ),
-                      ],
-                    ),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Metode CAUTION',
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    color: MedifirstColors.brandCrimson,
+                    height: 1.1,
                   ),
-                  const SizedBox(height: 12),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Kenali 7 Tanda Bahaya Kanker (ACS)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: MedifirstColors.brandCrimson),
+                ),
+                const SizedBox(height: 10),
+                const MedifirstGradientDivider(height: 5.5),
+                const SizedBox(height: 14),
 
-                  // 2-Mode Segmented Toggle
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: MedifirstColors.borderDefault,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _ModeTab(
-                            key: const Key('caution_tab_screening'),
-                            label: 'Skrining Gejala (7)',
+                // Intro Banner
+                const MedifirstCard(
+                  backgroundColor: MedifirstColors.neutralCard,
+                  borderColor: MedifirstColors.borderDefault,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Kenali 7 Tanda Bahaya Kanker (C.A.U.T.I.O.N.)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: MedifirstColors.brandHover,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Acuan American Cancer Society: evaluasi gejala dini pribadi dan uji pemahaman tanda bahaya kanker melalui kuis interaktif.',
+                        style: TextStyle(fontSize: 11.5, color: MedifirstColors.textSecondary, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // 2-Mode Segmented Toggle
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: MedifirstColors.neutralCard,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _ModeTab(
+                          key: const Key('caution_tab_screening'),
+                          label: 'Skrining Gejala (7)',
                             selected: !_knowledgeTab,
                             onTap: () => setState(() => _knowledgeTab = false),
                           ),
@@ -202,7 +221,6 @@ class _CancerCautionQuizScreenState extends State<CancerCautionQuizScreen> {
                   const SafetyDisclaimerText(),
                 ],
               ),
-            ),
     );
   }
 

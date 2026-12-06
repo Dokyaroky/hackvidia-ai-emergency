@@ -99,48 +99,48 @@ class _WearableChartPainter extends CustomPainter {
   bool shouldRepaint(covariant _WearableChartPainter oldDelegate) => oldDelegate.points != points;
 }
 
-/// CustomPainter for the 1 km Emergency SOS Route & Nearby Responder Radar Map.
+/// CustomPainter for the 1 km Emergency SOS Route & Nearby Responder Radar Map
+/// strictly matching Figma `alert_acc.png` (`144:5348`): light street grid + translucent Medical Teal 1 km zone + pin.
 class EmergencyRadarMap extends StatelessWidget {
-  const EmergencyRadarMap({super.key, required this.locationLabel});
+  const EmergencyRadarMap({super.key, required this.locationLabel, this.height = 240});
 
   final String locationLabel;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 185,
+      height: height,
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFFDBEAFE),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF93C5FD)),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF3F4F6),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(child: CustomPaint(painter: _RadarMapPainter())),
-            Positioned(
-              top: 10,
-              left: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Radius 1 km · $locationLabel',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: MedifirstColors.textPrimary,
-                  ),
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(child: CustomPaint(painter: _RadarMapPainter())),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(color: Color(0x16000000), blurRadius: 6, offset: Offset(0, 2)),
+                ],
+              ),
+              child: Text(
+                'Radius 1 km · $locationLabel',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: MedifirstColors.textPrimary,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -149,52 +149,39 @@ class EmergencyRadarMap extends StatelessWidget {
 class _RadarMapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.5, size.height * 0.52);
-
-    // Roads
+    final blockPaint = Paint()..color = const Color(0xFFE9ECEF);
     final roadPaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 6;
-    canvas.drawLine(Offset(0, center.dy), Offset(size.width, center.dy), roadPaint);
-    canvas.drawLine(Offset(center.dx, 0), Offset(center.dx, size.height), roadPaint);
-
-    // 1 km radar circle
-    canvas.drawCircle(
-      center,
-      70,
-      Paint()..color = MedifirstColors.brandPrimary.withValues(alpha: 0.12),
-    );
-    canvas.drawCircle(
-      center,
-      70,
-      Paint()
-        ..color = MedifirstColors.brandPrimary.withValues(alpha: 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
-    );
-
-    // Responder 1 route line
-    final r1 = Offset(size.width * 0.72, size.height * 0.25);
-    final r2 = Offset(size.width * 0.27, size.height * 0.74);
-
-    final routePaint = Paint()
-      ..color = MedifirstColors.safeGreen
-      ..strokeWidth = 3.2
+      ..strokeWidth = 10
       ..style = PaintingStyle.stroke;
-    final route = Path()
-      ..moveTo(r1.dx, r1.dy)
-      ..lineTo(center.dx, r1.dy)
-      ..lineTo(center.dx, center.dy);
-    canvas.drawPath(route, routePaint);
+    final mainRoadPaint = Paint()
+      ..color = const Color(0xFFD5DDE5)
+      ..strokeWidth = 16
+      ..style = PaintingStyle.stroke;
 
-    void drawPin(Offset pos, Color color, double radius) {
-      canvas.drawCircle(pos, radius + 3, Paint()..color = Colors.white);
-      canvas.drawCircle(pos, radius, Paint()..color = color);
-    }
+    canvas.drawRect(Rect.fromLTWH(size.width * 0.05, size.height * 0.14, size.width * 0.28, size.height * 0.22), blockPaint);
+    canvas.drawRect(Rect.fromLTWH(size.width * 0.56, size.height * 0.16, size.width * 0.34, size.height * 0.24), blockPaint);
+    canvas.drawRect(Rect.fromLTWH(size.width * 0.08, size.height * 0.52, size.width * 0.25, size.height * 0.30), blockPaint);
+    canvas.drawRect(Rect.fromLTWH(size.width * 0.58, size.height * 0.54, size.width * 0.32, size.height * 0.26), blockPaint);
 
-    drawPin(r1, MedifirstColors.safeGreen, 7);
-    drawPin(r2, MedifirstColors.brandPrimary, 6);
-    drawPin(center, MedifirstColors.emergencyRed, 9);
+    canvas.drawLine(Offset(size.width * 0.44, 0), Offset(size.width * 0.39, size.height), mainRoadPaint);
+    canvas.drawLine(Offset(0, size.height * 0.44), Offset(size.width, size.height * 0.49), roadPaint);
+    canvas.drawLine(Offset(size.width * 0.72, 0), Offset(size.width * 0.78, size.height), roadPaint);
+
+    // Translucent Figma Medical Teal (#246F8A) radar circle
+    final target = Offset(size.width * 0.68, size.height * 0.34);
+    canvas.drawCircle(
+      target,
+      size.height * 0.44,
+      Paint()..color = MedifirstColors.brandPrimary.withValues(alpha: 0.40),
+    );
+
+    canvas.drawCircle(target, 11, Paint()..color = Colors.white);
+    canvas.drawCircle(target, 7.5, Paint()..color = MedifirstColors.brandPrimary);
+
+    final responder = Offset(size.width * 0.41, size.height * 0.56);
+    canvas.drawCircle(responder, 9, Paint()..color = Colors.white);
+    canvas.drawCircle(responder, 6, Paint()..color = const Color(0xFF2563EB));
   }
 
   @override

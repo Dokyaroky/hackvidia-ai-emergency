@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../medifirst_tokens.dart';
 
-/// Reusable Figma Teal Pill Button (`pillButton` 85:1162 — `#5FABC6` fill, `#246F8A` border).
+/// Primary Figma Sky-Teal `#5FABC6` Button with darker Medical Teal `#246F8A` border
+/// (`Lanjut`, `Menunggu...`, Quiz options).
 class MedifirstTealPillButton extends StatelessWidget {
   const MedifirstTealPillButton({
     super.key,
@@ -10,58 +11,72 @@ class MedifirstTealPillButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.loading = false,
+    this.fullWidth = true,
+    this.darkTeal = false,
+    this.pillShape = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool loading;
+  final bool fullWidth;
+  final bool darkTeal;
+  final bool pillShape;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: MedifirstColors.brandTealLight,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: MedifirstColors.brandPrimary, width: 1.8),
-          ),
+    final bg = darkTeal ? MedifirstColors.brandPrimary : MedifirstColors.brandTealLight;
+    final borderCol = darkTeal ? MedifirstColors.brandHover : MedifirstColors.brandPrimary;
+
+    final btn = ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: bg,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: bg.withValues(alpha: 0.55),
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(pillShape ? 999 : 14),
+          side: BorderSide(color: borderCol, width: 2.0),
         ),
-        onPressed: loading ? null : onPressed,
-        child: loading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (icon != null) ...<Widget>[
-                    Icon(icon, size: 18),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
+        textStyle: const TextStyle(
+          fontFamily: 'Readex Pro',
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
       ),
+      onPressed: loading ? null : onPressed,
+      child: loading
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (icon != null) ...<Widget>[
+                  Icon(icon, size: 19),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
     );
+    return fullWidth ? SizedBox(width: double.infinity, child: btn) : btn;
   }
 }
 
-/// Reusable Figma Crimson Action Button (`#9F0608` fill — used for `Panggil SOS`, `Keluar`, primary alerts).
+/// Primary Figma Crimson `#9F0608` Button (`Panggil SOS`, `Keluar`, `Unggah`).
 class MedifirstCrimsonButton extends StatelessWidget {
   const MedifirstCrimsonButton({
     super.key,
@@ -69,86 +84,99 @@ class MedifirstCrimsonButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.loading = false,
+    this.fullWidth = true,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool loading;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: MedifirstColors.brandCrimson,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final btn = ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: MedifirstColors.brandCrimson,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
         ),
-        onPressed: loading ? null : onPressed,
-        child: loading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (icon != null) ...<Widget>[
-                    Icon(icon, size: 18),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
+        textStyle: const TextStyle(
+          fontFamily: 'Readex Pro',
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
       ),
+      onPressed: loading ? null : onPressed,
+      child: loading
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (icon != null) ...<Widget>[
+                  Icon(icon, size: 19),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
     );
+    return fullWidth ? SizedBox(width: double.infinity, child: btn) : btn;
   }
 }
 
-/// Reusable Figma Soft-Neutral Secondary Button (`#F0F0F0` fill — used for `Nanti saja`, `Batalkan`, `Buang`).
+/// Neutral Figma Gray Button (`Batalkan`, `Nanti saja`, `Oke!`, `Buang`).
 class MedifirstNeutralButton extends StatelessWidget {
   const MedifirstNeutralButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.textColor = MedifirstColors.brandCrimson,
+    this.textColor = MedifirstColors.textPrimary,
+    this.fullWidth = true,
+    this.pillShape = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final Color textColor;
+  final bool fullWidth;
+  final bool pillShape;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: MedifirstColors.neutralCard,
-          foregroundColor: textColor,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final btn = ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: MedifirstColors.neutralInput,
+        foregroundColor: textColor,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(pillShape ? 999 : 12),
         ),
-        onPressed: onPressed,
-        child: Text(
-          label,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: textColor),
+        textStyle: const TextStyle(
+          fontFamily: 'Readex Pro',
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
+      onPressed: onPressed,
+      child: Text(label, textAlign: TextAlign.center),
     );
+    return fullWidth ? SizedBox(width: double.infinity, child: btn) : btn;
   }
 }

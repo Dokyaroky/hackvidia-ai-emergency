@@ -39,6 +39,8 @@ class SmartwatchScreen extends StatelessWidget {
 
         return MedifirstSubScreenScaffold(
           title: 'Smartwatch IsolationForest AI',
+          showHeaderTitle: true,
+          activeNavTab: 0,
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

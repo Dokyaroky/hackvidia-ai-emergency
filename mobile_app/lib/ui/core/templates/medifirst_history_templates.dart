@@ -81,7 +81,7 @@ class MedifirstHistoryCard extends StatelessWidget {
   }
 }
 
-/// Reusable Figma Crimson Medical ID Card (used in Mode Siaga Nakes `Alert Acc` 144:5348 & QR Medical ID).
+/// Reusable Figma Crimson Medical ID Card strictly matching `alert_acc.png` (`144:5348`) & QR Medical ID.
 class MedifirstMedicalIdCard extends StatelessWidget {
   const MedifirstMedicalIdCard({
     super.key,
@@ -93,6 +93,7 @@ class MedifirstMedicalIdCard extends StatelessWidget {
     this.medications = const <String>[],
     this.emergencyContact,
     this.crimsonTheme = true,
+    this.showEmergencyHeader = false,
   });
 
   final String patientTitle;
@@ -103,16 +104,17 @@ class MedifirstMedicalIdCard extends StatelessWidget {
   final List<String> medications;
   final String? emergencyContact;
   final bool crimsonTheme;
+  final bool showEmergencyHeader;
 
   @override
   Widget build(BuildContext context) {
     final bg = crimsonTheme ? MedifirstColors.brandCrimson : MedifirstColors.bgSurface;
     final fg = crimsonTheme ? Colors.white : MedifirstColors.textPrimary;
-    final sub = crimsonTheme ? const Color(0xFFFFDCDC) : MedifirstColors.textSecondary;
+    final sub = crimsonTheme ? const Color(0xFFFFE4E4) : MedifirstColors.textSecondary;
 
     Widget row(String label, String value) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 5),
+        padding: const EdgeInsets.only(bottom: 6),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -120,14 +122,14 @@ class MedifirstMedicalIdCard extends StatelessWidget {
               width: 126,
               child: Text(
                 label,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: sub),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: sub),
               ),
             ),
-            Text(': ', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg)),
+            Text(':  ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
             Expanded(
               child: Text(
                 value,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
               ),
             ),
           ],
@@ -137,22 +139,59 @@ class MedifirstMedicalIdCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(18),
-        border: crimsonTheme ? null : Border.all(color: MedifirstColors.borderDefault),
+        border: Border.all(
+          color: crimsonTheme ? MedifirstColors.brandCrimsonDark : MedifirstColors.borderDefault,
+          width: crimsonTheme ? 2.4 : 1.0,
+        ),
+        boxShadow: crimsonTheme
+            ? const <BoxShadow>[
+                BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 6)),
+              ]
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            patientTitle,
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: fg),
+          if (showEmergencyHeader) ...<Widget>[
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.warning_amber_rounded, color: Colors.white, size: 32),
+                SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Ada seseorang dalam\nkeadaan darurat!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(height: 2, color: MedifirstColors.brandCrimsonDark),
+            const SizedBox(height: 12),
+          ],
+          Center(
+            child: Text(
+              patientTitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w700, color: fg),
+            ),
           ),
-          const SizedBox(height: 10),
-          Divider(color: fg.withValues(alpha: 0.25), height: 1),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          if (!showEmergencyHeader) ...<Widget>[
+            Divider(color: fg.withValues(alpha: 0.25), height: 1),
+            const SizedBox(height: 10),
+          ],
           row('Detak jantung', heartRateLabel),
           row('Golongan darah', bloodType),
           row('Riwayat alergi', allergies.isEmpty ? 'Tidak ada' : allergies),

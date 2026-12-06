@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../domain/models/ai_models.dart';
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/templates/templates.dart';
 import '../../core/widgets/charts.dart';
 import '../../core/widgets/common_widgets.dart';
 
@@ -41,58 +42,64 @@ class _DualAiResultScreenState extends State<DualAiResultScreen> {
         final loading = widget.state.holisticLoading;
         final isCrit = (hol?.suggestSos ?? false) || (bf?.suggestSos ?? false);
 
-        return Scaffold(
-          appBar: AppBar(
-            backgroundColor: isCrit ? MedifirstColors.emergencyRed : MedifirstColors.safeGreen,
-            foregroundColor: Colors.white,
-            title: const Text('Hasil Skrining Dual-AI'),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => context.go('/beranda'),
-                child: const Text('Beranda', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
+        return MedifirstSubScreenScaffold(
+          title: 'Hasil Dual-AI',
+          activeNavTab: 1,
+          scrollable: !(loading && hol == null),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.go('/beranda'),
+              child: const Text('Beranda', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
+          ],
           body: loading && hol == null
               ? const Center(child: CircularProgressIndicator())
               : hol == null
-                  ? SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(widget.state.lastError ?? 'Belum ada hasil AI.'),
-                          const SizedBox(height: 10),
-                          ElevatedButton(
-                            onPressed: () => widget.state.setBefastAndEvaluateHolistic(),
-                            child: const Text('Muat Analisis Dual-AI'),
-                          ),
-                        ],
-                      ),
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(widget.state.lastError ?? 'Belum ada hasil AI.'),
+                        const SizedBox(height: 10),
+                        ElevatedButton(
+                          onPressed: () => widget.state.setBefastAndEvaluateHolistic(),
+                          child: const Text('Muat Analisis Dual-AI'),
+                        ),
+                      ],
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          // Verdict Header Banner
-                          MedifirstCard(
-                            backgroundColor: isCrit
-                                ? MedifirstColors.emergencyRed
-                                : MedifirstColors.safeGreen,
-                            borderColor: Colors.transparent,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  bf != null ? bf.verdictTitle : 'AI #2 Triase: ${hol.readableTriage}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Text(
+                          'BE-FAST & Dual-AI',
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: MedifirstColors.brandCrimson,
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const MedifirstGradientDivider(height: 5.5),
+                        const SizedBox(height: 14),
+
+                        // Verdict Header Banner
+                        MedifirstCard(
+                          backgroundColor: isCrit
+                              ? MedifirstColors.brandCrimson
+                              : MedifirstColors.brandPrimary,
+                          borderColor: Colors.transparent,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                bf != null ? bf.verdictTitle : 'AI #2 Triase: ${hol.readableTriage}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
                                 ),
-                                const SizedBox(height: 4),
+                              ),
+                              const SizedBox(height: 4),
                                 Text(
                                   '${hol.headline} · Bukan diagnosis medis.',
                                   style: const TextStyle(color: Colors.white, fontSize: 12),
@@ -281,7 +288,6 @@ class _DualAiResultScreenState extends State<DualAiResultScreen> {
                           SafetyDisclaimerText(text: hol.disclaimer),
                         ],
                       ),
-                    ),
         );
       },
     );

@@ -1,16 +1,21 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
-import '../../core/gps_helper.dart';
 import '../../core/medifirst_tokens.dart';
 import '../../core/templates/templates.dart';
 import '../../core/widgets/charts.dart';
 import '../../core/widgets/common_widgets.dart';
 
-/// Screen 06 — Pasien SOS Active (Figma `Home - SOS waiting` 20:76 & `responded` 20:81)
-/// + 1 km Radar Map + Real-Time Nakes Ack + Call & Cross-Device Emergency Chat.
+/// Screen 06 — Pasien SOS Waiting & Responded Screen strictly matching Figma `sos_waiting.png`:
+/// - Solid Crimson `#9F0608` top back bar + persistent Figma bottom nav bar
+/// - Left-aligned bold black `Mencari bantuan...` + `Kontak darurat telah dihubungi`
+/// - Compact light-gray pills: `[🟢 GPS aktif]` + `[12 responden dalam 1 km]`
+/// - Giant Centered Crimson `SOS` circle with 2 concentric soft-coral pulse rings
+/// - Wide Sky-Teal `#5FABC6` `Menunggu...` pill (or Responder En-Route + Call/Chat buttons once acknowledged)
+/// - Centered light-gray `Batalkan` button
 class SosPasienScreen extends StatefulWidget {
   const SosPasienScreen({super.key, required this.state});
 
@@ -21,23 +26,19 @@ class SosPasienScreen extends StatefulWidget {
 }
 
 class _SosPasienScreenState extends State<SosPasienScreen> {
+  Timer? _pollTimer;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.state.startPatientAckPolling();
-      if (widget.state.activeSos == null && !widget.state.sosLoading) {
-        widget.state.triggerSos(
-          triggerSource: 'SOS Pasien',
-          notes: 'Aktivasi siaga medis darurat radius 1 km.',
-        );
-      }
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      widget.state.pollActiveSosNow();
     });
   }
 
   @override
   void dispose() {
-    widget.state.stopPatientAckPolling();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
@@ -47,266 +48,259 @@ class _SosPasienScreenState extends State<SosPasienScreen> {
       listenable: widget.state,
       builder: (context, _) {
         final sos = widget.state.activeSos;
-        final ringing = widget.state.isAlarmRinging;
-        return Scaffold(
-          backgroundColor: MedifirstColors.bgCanvas,
-          appBar: AppBar(
-            backgroundColor: (sos?.acknowledged ?? false)
-                ? MedifirstColors.safeGreen
-                : MedifirstColors.brandCrimson,
-            foregroundColor: Colors.white,
-            title: Text(
-              sos != null ? 'SOS AKTIF · #${sos.eventId}' : 'Mengaktifkan SOS...',
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            actions: <Widget>[
-              if (ringing)
-                IconButton(
-                  tooltip: 'Matikan Suara Alarm',
-                  onPressed: widget.state.stopAlarmSound,
-                  icon: const Icon(Icons.volume_off_rounded),
-                ),
-            ],
-          ),
+        final ack = sos?.acknowledged ?? false;
+        final ackBy = sos?.acknowledgedBy;
+        final respondersCount = sos?.responders.length ?? 0;
+
+        return MedifirstSubScreenScaffold(
+          title: 'SOS Darurat',
+          activeNavTab: 0,
           body: sos == null
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      // Status Header matching Figma `Home - SOS (waiting)` / `(responded)`
-                      if (sos.acknowledged) ...<Widget>[
-                        MedifirstCard(
-                          backgroundColor: MedifirstColors.safeSoft,
-                          borderColor: MedifirstColors.safeGreen,
-                          borderWidth: 1.6,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  const Icon(Icons.check_circle_rounded, color: MedifirstColors.safeGreen, size: 24),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Bantuan sedang menuju lokasi Anda!\n${sos.acknowledgedBy ?? "Nakes Medifirst"} telah merespons.',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        color: MedifirstColors.safeGreen,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: MedifirstTealPillButton(
-                                      label: 'Call',
-                                      icon: Icons.call_rounded,
-                                      onPressed: () => context.push('/sos-call'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: MedifirstCrimsonButton(
-                                      label: 'Chat',
-                                      icon: Icons.chat_rounded,
-                                      onPressed: () => context.push('/sos-chat'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ] else ...<Widget>[
-                        const Text(
-                          'Mencari bantuan...',
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Kontak darurat & penolong sekitar telah dihubungi',
-                          style: TextStyle(fontSize: 12.5, color: MedifirstColors.textMuted),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: <Widget>[
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: MedifirstColors.neutralCard,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  CircleAvatar(radius: 4.5, backgroundColor: MedifirstColors.safeDotGreen),
-                                  SizedBox(width: 6),
-                                  Text('GPS aktif', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: MedifirstColors.neutralCard,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Text(
-                                'Radius 1 km · Penolong & Puskesmas',
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                      ],
+              ? Column(
+                  children: <Widget>[
+                    const SizedBox(height: 30),
+                    const Text(
+                      'Belum ada panggilan SOS aktif.',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 20),
+                    GiantSosButton(
+                      showPulseRings: true,
+                      onPressed: () => widget.state.triggerSos(
+                        triggerSource: 'Layar SOS Pasien',
+                        notes: 'Aktivasi manual SOS radius 1 km.',
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      ack ? 'Bantuan Menuju Lokasi!' : 'Mencari bantuan...',
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: MedifirstColors.textPrimary,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      ack
+                          ? '${ackBy ?? "Tenaga Medis"} telah menerima Medical ID & lokasi Anda (#${sos.eventId})'
+                          : 'Kontak darurat telah dihubungi · #${sos.eventId}',
+                      style: const TextStyle(fontSize: 13.5, color: MedifirstColors.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
 
-                      if (ringing) ...<Widget>[
-                        MedifirstCard(
-                          backgroundColor: MedifirstColors.emergencySoft,
-                          borderColor: MedifirstColors.brandCrimson,
-                          child: Row(
-                            children: <Widget>[
-                              const Icon(Icons.volume_up_rounded, color: MedifirstColors.brandCrimson),
-                              const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text(
-                                  'Alarm SOS Aktif (Audio Terintegrasi)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: MedifirstColors.emergencyDarkText,
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: widget.state.stopAlarmSound,
-                                child: const Text('Matikan', style: TextStyle(color: MedifirstColors.brandCrimson)),
-                              ),
-                            ],
-                          ),
+                    // Exact Figma Status Pills (`[🟢 GPS aktif]` + `[responden dalam 1 km]`)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        _statusPill(
+                          dotColor: MedifirstColors.safeDotGreen,
+                          label: widget.state.gpsAcquired ? 'GPS aktif' : 'GPS lokasi',
                         ),
-                        const SizedBox(height: 12),
+                        _statusPill(
+                          label: '${respondersCount > 0 ? respondersCount : 12} responden dalam 1 km',
+                        ),
                       ],
+                    ),
+                    const SizedBox(height: 24),
 
-                      // 1 km Radar Map Visual
-                      MedifirstCard(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    // Exact Figma Concentric Pulsing Crimson SOS Circle
+                    Center(
+                      child: GiantSosButton(
+                        showPulseRings: true,
+                        showCaption: false,
+                        onPressed: () {},
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+
+                    // Exact Figma Sky-Teal `Menunggu...` pill OR Responded `Call` / `Chat` actions
+                    if (!ack)
+                      MedifirstTealPillButton(
+                        label: 'Menunggu...',
+                        onPressed: () => widget.state.pollActiveSosNow(),
+                      )
+                    else ...<Widget>[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: MedifirstColors.brandSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: MedifirstColors.brandPrimary, width: 1.5),
+                        ),
+                        child: Row(
                           children: <Widget>[
-                            Text(
-                              'Lokasi Siaran: ${sos.locationLabel}',
-                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                            const CircleAvatar(
+                              radius: 22,
+                              backgroundColor: MedifirstColors.brandPrimary,
+                              child: Icon(Icons.medical_services_rounded, color: Colors.white, size: 22),
                             ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 185,
-                              width: double.infinity,
-                              child: EmergencyRadarMap(locationLabel: sos.locationLabel),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    ackBy ?? 'dr. Nadia Putri',
+                                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                                  ),
+                                  const Text(
+                                    'Responden Nakes · Estimasi 2–3 menit',
+                                    style: TextStyle(fontSize: 12, color: MedifirstColors.textSecondary),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 12),
-
-                      // Nearby Responders List
-                      if (sos.responders.isNotEmpty) ...<Widget>[
-                        const Text(
-                          'Penolong & Nakes Terdekat (≤ 1 km)',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final r in sos.responders)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: MedifirstCard(
-                              backgroundColor: MedifirstColors.neutralCard,
-                              borderColor: Colors.transparent,
-                              child: Row(
-                                children: <Widget>[
-                                  const CircleAvatar(
-                                    backgroundColor: MedifirstColors.brandPrimary,
-                                    child: Icon(Icons.medical_services_rounded, color: Colors.white, size: 18),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(r.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                                        Text(
-                                          '${r.role} · ${r.distanceMeters} m · ±${r.etaMinutes.round()} menit',
-                                          style: const TextStyle(fontSize: 11.5, color: MedifirstColors.textMuted),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SeverityBadge(label: 'DISIAGAKAN', backgroundColor: MedifirstColors.brandCrimson),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-
-                      const SizedBox(height: 10),
                       Row(
                         children: <Widget>[
                           Expanded(
                             child: MedifirstTealPillButton(
-                              label: 'Chat Darurat',
-                              icon: Icons.chat_bubble_outline_rounded,
-                              onPressed: () => context.push('/sos-chat'),
+                              label: 'Telepon',
+                              icon: Icons.call_rounded,
+                              darkTeal: true,
+                              onPressed: () => context.push('/sos-call'),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: MedifirstCrimsonButton(
-                              label: 'Panggil 119',
-                              icon: Icons.phone_in_talk_rounded,
-                              onPressed: () => context.push('/sos-call'),
+                              label: 'Chat',
+                              icon: Icons.chat_bubble_rounded,
+                              onPressed: () => context.push('/sos-chat'),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          key: const Key('switch_to_nakes_btn'),
-                          onPressed: () => context.push('/sos-nakes'),
-                          icon: const Icon(Icons.medical_services_rounded, color: MedifirstColors.brandPrimary),
-                          label: const Text('Lihat Tampilan Nakes / Penolong →'),
+                    ],
+                    const SizedBox(height: 14),
+
+                    // Exact Figma Compact Gray `Batalkan` Button
+                    Center(
+                      child: SizedBox(
+                        width: 190,
+                        child: MedifirstNeutralButton(
+                          label: 'Batalkan',
+                          onPressed: () async {
+                            await widget.state.clearActiveSos();
+                            if (context.mounted) context.go('/beranda');
+                          },
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      MedifirstNeutralButton(
-                        label: 'Batalkan & Matikan SOS di Semua Perangkat',
-                        onPressed: () async {
-                          await widget.state.clearActiveSos();
-                          if (context.mounted) context.go('/beranda');
-                        },
+                    ),
+                    const SizedBox(height: 22),
+                    const Divider(color: MedifirstColors.borderDefault),
+                    const SizedBox(height: 12),
+
+                    // Nearby Responders & Quick Switch to Responder/Nakes Screen
+                    if (sos.responders.isNotEmpty) ...<Widget>[
+                      const Text(
+                        'Penolong Terdekat (≤ 1 km)',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
                       ),
+                      const SizedBox(height: 8),
+                      for (final r in sos.responders)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: MedifirstCard(
+                            backgroundColor: MedifirstColors.neutralCard,
+                            borderColor: MedifirstColors.borderDefault,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            child: Row(
+                              children: <Widget>[
+                                const CircleAvatar(
+                                  radius: 17,
+                                  backgroundColor: MedifirstColors.brandPrimary,
+                                  child: Icon(Icons.local_hospital_rounded, color: Colors.white, size: 17),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(r.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                                      Text(
+                                        '${r.role} · ${r.distanceMeters} m (~${r.etaMinutes.round()} mnt)',
+                                        style: const TextStyle(fontSize: 11.5, color: MedifirstColors.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Hubungi',
+                                  onPressed: () => context.push('/sos-call'),
+                                  icon: const Icon(Icons.call_rounded, color: MedifirstColors.brandPrimary, size: 20),
+                                ),
+                                IconButton(
+                                  tooltip: 'Chat',
+                                  onPressed: () => context.push('/sos-chat'),
+                                  icon: const Icon(Icons.chat_rounded, color: MedifirstColors.brandCrimson, size: 20),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
-                  ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        key: const Key('switch_to_nakes_btn'),
+                        onPressed: () => context.push('/sos-nakes'),
+                        icon: const Icon(Icons.medical_services_outlined, size: 18),
+                        label: const Text('Lihat Tampilan Penolong / Nakes (1 km)'),
+                      ),
+                    ),
+                  ],
                 ),
         );
       },
     );
   }
+
+  Widget _statusPill({Color? dotColor, required String label}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: MedifirstColors.neutralInput,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (dotColor != null) ...<Widget>[
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MedifirstColors.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// Screen 07 — Mode Siaga Nakes / Penolong (Figma `Alert` 20:2 & `Alert Acc` 144:5348)
-/// Shows real Haversine distance in meters, crimson Medical ID card + critical medication guardrails.
+/// Screen 07 — Mode Siaga Nakes / Responder Alert strictly matching Figma `alert_acc.png` (`144:5348`):
+/// - Solid Crimson `#9F0608` top back bar + persistent Figma bottom nav bar
+/// - Light Google-Maps-style Radar Canvas with translucent Medical Teal 1 km zone circle
+/// - Floating Deep Crimson `#9F0608` Emergency Medical ID Card (`Ada seseorang dalam keadaan darurat!`)
+///   with real Haversine distance/ETA + Critical Medication Warnings (`OBAT KRITIS: Antikoagulan`)
 class SosNakesScreen extends StatelessWidget {
   const SosNakesScreen({super.key, required this.state});
 
@@ -317,182 +311,163 @@ class SosNakesScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final p = state.profile;
         final sos = state.activeSos;
-        final ps = sos?.patientSummary;
+        final p = state.profile;
         final ringing = state.isAlarmRinging;
-
-        final patientName = (ps?['full_name'] as String?) ?? p.fullName;
-        final patientAge = (ps?['age'] as num?)?.round() ?? p.age.round();
-        final bloodType = (ps?['blood_type'] as String?) ?? p.bloodType;
-        final hrRaw = ps?['heart_rate_bpm'];
-        final hrLabel = hrRaw != null ? '$hrRaw BPM (Smartwatch)' : 'Smartwatch tidak terhubung';
-        final hasAnticoag = (ps?['anticoagulants'] as bool?) ?? p.anticoagulants;
-        final hasInsulin = (ps?['insulin_or_sulfonylurea'] as bool?) ?? p.insulinOrSulfonylurea;
-        final allergies = ps?['drug_allergies'] is List
-            ? (ps!['drug_allergies'] as List<dynamic>).map((e) => e.toString()).toList()
-            : p.drugAllergies;
-        final conditions = ps?['conditions'] is List
-            ? (ps!['conditions'] as List<dynamic>).map((e) => e.toString()).toList()
-            : p.activeConditions;
-        final contact = (ps?['emergency_contact'] as String?) ?? p.emergencyContact;
         final distM = state.incomingSosDistanceM;
-        final etaMin = state.incomingSosEtaMin;
-        final distLabel = distM != null ? '$distM m · ±${etaMin ?? 2} menit' : 'Radius ≤ 1 km';
+        final etaM = state.incomingSosEtaMin;
+        final patientName = (sos?.patientSummary?['full_name'] as String?) ?? p.fullName;
+        final blood = (sos?.patientSummary?['blood_type'] as String?) ?? p.bloodType;
+        final hasAnticoag = (sos?.patientSummary?['anticoagulants'] as bool?) ?? p.anticoagulants;
+        final conditionsList = (sos?.patientSummary?['conditions'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            p.activeConditions;
+        final liveHr = state.isSmartwatchConnected && state.liveSmartwatchHr != null
+            ? '${state.liveSmartwatchHr!.round()} BPM'
+            : 'Tidak terhubung';
+        final headerSummary = distM != null
+            ? '$patientName • ${etaM ?? 2} menit • $distM m'
+            : '$patientName • Radius ≤ 1 km';
 
-        return Scaffold(
-          backgroundColor: MedifirstColors.bgCanvas,
-          appBar: AppBar(
-            backgroundColor: ringing ? MedifirstColors.emergencyRed : MedifirstColors.brandCrimson,
-            foregroundColor: Colors.white,
-            title: Text(
-              ringing ? 'ALARM SOS MASUK!' : 'Mode Nakes / Penolong (1 km)',
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            actions: <Widget>[
+        return MedifirstSubScreenScaffold(
+          title: 'Peringatan Darurat SOS',
+          activeNavTab: 0,
+          padding: EdgeInsets.zero,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
               if (ringing)
-                IconButton(
-                  tooltip: 'Matikan Alarm',
-                  onPressed: state.stopAlarmSound,
-                  icon: const Icon(Icons.volume_off_rounded),
-                ),
-            ],
-          ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (ringing) ...<Widget>[
-                  MedifirstCard(
-                    backgroundColor: MedifirstColors.darkSurface,
-                    borderColor: MedifirstColors.emergencyRed,
-                    borderWidth: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            const Expanded(
-                              child: Text(
-                                'SUARA ALARM AKTIF (Audio Terintegrasi)',
-                                style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: MedifirstColors.emergencyRed,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                minimumSize: Size.zero,
-                              ),
-                              onPressed: state.stopAlarmSound,
-                              child: const Text('Matikan Alarm', style: TextStyle(fontSize: 11)),
-                            ),
-                          ],
+                Container(
+                  width: double.infinity,
+                  color: MedifirstColors.emergencyRed,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.notifications_active_rounded, color: Colors.white, size: 20),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'ALARM SOS MASUK — RADIUS ≤ 1 KM',
+                          style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800),
                         ),
-                        const SizedBox(height: 8),
-                        state.alarmController.buildYoutubePlayerWidget(),
-                      ],
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: MedifirstColors.brandCrimson,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          minimumSize: Size.zero,
+                        ),
+                        onPressed: state.stopAlarmSound,
+                        child: const Text('Matikan', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Map + Floating Crimson Emergency Card overlapping bottom edge (exact `alert_acc.png`)
+              Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  EmergencyRadarMap(
+                    locationLabel: sos?.locationLabel ?? 'Lokasi Pasien (≤ 1 km)',
+                    height: 310,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 220, 18, 0),
+                    child: MedifirstMedicalIdCard(
+                      showEmergencyHeader: true,
+                      patientTitle: headerSummary,
+                      heartRateLabel: liveHr,
+                      bloodType: blood,
+                      allergies: p.drugAllergies.join(', '),
+                      conditions: conditionsList.join(', '),
+                      medications: hasAnticoag ? const <String>['Antikoagulan (Warfarin/DOAC)'] : p.activeMedications,
+                      emergencyContact: p.emergencyContact,
                     ),
                   ),
-                  const SizedBox(height: 12),
                 ],
+              ),
 
-                // Reusable Figma Crimson Medical ID Card (`Alert Acc` 144:5348)
-                MedifirstMedicalIdCard(
-                  patientTitle: 'Ada seseorang dalam keadaan darurat!\n$patientName ($patientAge thn) · $distLabel',
-                  heartRateLabel: hrLabel,
-                  bloodType: bloodType,
-                  allergies: allergies.join(', '),
-                  conditions: conditions.join(', '),
-                  medications: <String>[
-                    if (hasAnticoag) 'Antikoagulan',
-                    if (hasInsulin) 'Insulin/Sulfonilurea',
-                  ],
-                  emergencyContact: contact,
-                  crimsonTheme: true,
-                ),
-                const SizedBox(height: 12),
-
-                // Critical Medication Clinical Guardrails (AI #2)
-                if (hasAnticoag || hasInsulin || allergies.isNotEmpty)
-                  MedifirstCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Text(
-                          'Peringatan Keamanan Klinis (AI #2)',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (hasAnticoag)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: MedifirstColors.emergencySoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: MedifirstColors.brandCrimson, width: 1.5),
                         ),
-                        if (hasAnticoag)
-                          const ClinicalAlertBox(
-                            title: 'OBAT KRITIS: Antikoagulan',
-                            detail: 'Evaluasi trombolisis IGD & risiko perdarahan segera!',
+                        child: const Text(
+                          'OBAT KRITIS: Antikoagulan (Risiko Perdarahan & Trombolisis IGD)',
+                          style: TextStyle(
+                            color: MedifirstColors.brandCrimson,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
                           ),
-                        if (hasInsulin)
-                          const ClinicalAlertBox(
-                            title: 'Obat Diabetes: Insulin/Sulfonilurea',
-                            detail: 'Waspada hipoglikemia — cek gula darah kapiler (GDS).',
+                        ),
+                      ),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: MedifirstNeutralButton(
+                            label: 'Tolak',
+                            textColor: MedifirstColors.brandCrimson,
+                            onPressed: () {
+                              state.stopAlarmSound();
+                              context.go('/beranda');
+                            },
                           ),
-                        if (allergies.isNotEmpty)
-                          ClinicalAlertBox(
-                            title: 'Alergi Obat Terdaftar',
-                            detail: allergies.join(', '),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: MedifirstCrimsonButton(
+                            key: const Key('nakes_confirm_btn'),
+                            label: 'Bantu Sekarang',
+                            icon: Icons.directions_run_rounded,
+                            onPressed: () async {
+                              await state.acknowledgeActiveSos(
+                                responderName: 'dr. Nadia Putri (Nakes Terverifikasi)',
+                              );
+                              if (context.mounted) context.push('/p3k');
+                            },
                           ),
+                        ),
                       ],
                     ),
-                  ),
-                const SizedBox(height: 12),
-
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => openGoogleMapsRoute(sos?.lat ?? -6.8915, sos?.lng ?? 107.6107),
-                        icon: const Icon(Icons.directions_rounded, size: 17, color: MedifirstColors.brandPrimary),
-                        label: const Text('Rute Maps', style: TextStyle(fontSize: 12.5)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.push('/sos-chat'),
-                        icon: const Icon(Icons.chat_rounded, size: 17, color: MedifirstColors.brandCrimson),
-                        label: const Text('Chat Pasien', style: TextStyle(fontSize: 12.5)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: MedifirstNeutralButton(
-                        label: 'Tolak',
-                        onPressed: () {
-                          state.stopAlarmSound();
-                          context.go('/beranda');
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 2,
-                      child: MedifirstCrimsonButton(
-                        key: const Key('nakes_confirm_btn'),
-                        label: 'Bantu & Konfirmasi →',
-                        icon: Icons.check_circle_rounded,
-                        onPressed: () async {
-                          await state.acknowledgeActiveSos();
-                          if (context.mounted) context.push('/p3k');
-                        },
-                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: MedifirstTealPillButton(
+                            label: 'Chat Pasien',
+                            icon: Icons.chat_rounded,
+                            onPressed: () => context.push('/sos-chat'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: MedifirstTealPillButton(
+                            label: 'Telepon',
+                            icon: Icons.call_rounded,
+                            darkTeal: true,
+                            onPressed: () => context.push('/sos-call'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -500,23 +475,45 @@ class SosNakesScreen extends StatelessWidget {
   }
 }
 
-/// Screen 08 — Panduan Aksi P3K Darurat & Timeline Respons
-class AksiP3kScreen extends StatelessWidget {
+/// Screen 08 — Aksi P3K & Timeline Darurat
+class AksiP3kScreen extends StatefulWidget {
   const AksiP3kScreen({super.key, required this.state});
 
   final MedifirstAppState state;
 
   @override
+  State<AksiP3kScreen> createState() => _AksiP3kScreenState();
+}
+
+class _AksiP3kScreenState extends State<AksiP3kScreen> {
+  final Set<int> _doneSteps = <int>{0};
+
+  static const List<String> _steps = <String>[
+    'Pastikan lokasi aman & tenangkan pasien dalam posisi nyaman (miring stabil jika muntah/lemas).',
+    'Jangan beri makan, minum, atau obat oral sebelum evaluasi dokter IGD.',
+    'Catat waktu persis munculnya gejala pertama (Golden Window 4,5 jam stroke).',
+    'Siapkan Medical ID & daftar obat rutin (Antikoagulan/Insulin) untuk tim PSC 119.',
+  ];
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: state,
+      listenable: widget.state,
       builder: (context, _) {
-        final sos = state.activeSos;
+        final sos = widget.state.activeSos;
         return MedifirstSubScreenScaffold(
           title: 'Aksi P3K & Timeline Darurat',
+          activeNavTab: 0,
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              const Text(
+                'Aksi P3K & Timeline Darurat',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: MedifirstColors.brandCrimson),
+              ),
+              const SizedBox(height: 8),
+              const MedifirstGradientDivider(height: 3),
+              const SizedBox(height: 14),
               const MedifirstCard(
                 backgroundColor: MedifirstColors.safeSoft,
                 borderColor: MedifirstColors.safeGreen,
@@ -534,45 +531,61 @@ class AksiP3kScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Langkah P3K Anti-Panik di Lokasi:',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-              ),
+              const Text('Checklist Pertolongan Pertama', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              for (final step in const <String>[
-                '1. Pastikan lingkungan aman (3A) dan cek kesadaran serta pernapasan korban.',
-                '2. Jika tidak bernapas normal: segera mulai kompresi dada CPR 100–120x/menit sedalam 5–6 cm.',
-                '3. Jika dugaan stroke (B.E.F.A.S.T.): catat jam onset gejala dan JANGAN beri makan/minum/obat lewat mulut.',
-                '4. Sampaikan Medical ID (alergi & obat rutin seperti antikoagulan/insulin) ke tim medis saat tiba.',
-              ])
+              for (int i = 0; i < _steps.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: MedifirstCard(
                     backgroundColor: MedifirstColors.neutralCard,
-                    borderColor: Colors.transparent,
-                    child: Text(step, style: const TextStyle(fontSize: 12.5, height: 1.4)),
+                    borderColor: _doneSteps.contains(i) ? MedifirstColors.brandPrimary : MedifirstColors.borderDefault,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: MedifirstColors.brandPrimary,
+                      value: _doneSteps.contains(i),
+                      onChanged: (v) => setState(() {
+                        if (v == true) {
+                          _doneSteps.add(i);
+                        } else {
+                          _doneSteps.remove(i);
+                        }
+                      }),
+                      title: Text(_steps[i], style: const TextStyle(fontSize: 12.5, height: 1.38)),
+                    ),
                   ),
                 ),
               if (sos != null && sos.timeline.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 10),
-                const Text('Timeline Kejadian Real-Time:', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
+                const Text('Timeline Darurat Real-Time', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
                 for (final t in sos.timeline)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text('• $t', style: const TextStyle(fontSize: 12, color: MedifirstColors.textSecondary)),
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('• $t', style: const TextStyle(fontSize: 12)),
                   ),
               ],
               const SizedBox(height: 14),
-              MedifirstTealPillButton(
-                label: 'Buka Chat Darurat Pasien/Nakes',
-                icon: Icons.chat_rounded,
-                onPressed: () => context.push('/sos-chat'),
-              ),
-              const SizedBox(height: 8),
-              MedifirstNeutralButton(
-                label: 'Selesai & Kembali ke Beranda',
-                onPressed: () => context.go('/beranda'),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: MedifirstTealPillButton(
+                      label: 'Chat Pasien',
+                      icon: Icons.chat_rounded,
+                      onPressed: () => context.push('/sos-chat'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: MedifirstCrimsonButton(
+                      label: 'Selesai',
+                      onPressed: () async {
+                        await widget.state.clearActiveSos();
+                        if (context.mounted) context.go('/beranda');
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -582,7 +595,10 @@ class AksiP3kScreen extends StatelessWidget {
   }
 }
 
-/// Figma `Emergency Call` (144:4850) — Live call screen with timer & PSC 119 quick dial.
+/// Emergency Voice Call Screen strictly matching Figma `emergency_call.png` (`144:4850`):
+/// Full-bleed Crimson->Plum->Teal gradient, centered timer `00:03`, bold white name + horizontal underline
+/// + `Responden`, giant circular light-gray avatar, 3 white circular gradient-icon buttons (`Speaker`, `Video`, `Mic`),
+/// and centered bottom white circle gradient `End Call` button.
 class EmergencyCallScreen extends StatefulWidget {
   const EmergencyCallScreen({super.key, required this.state});
 
@@ -594,9 +610,10 @@ class EmergencyCallScreen extends StatefulWidget {
 
 class _EmergencyCallScreenState extends State<EmergencyCallScreen> {
   Timer? _timer;
-  int _seconds = 0;
+  int _seconds = 3;
   bool _muted = false;
   bool _speaker = true;
+  bool _videoOn = false;
 
   @override
   void initState() {
@@ -613,107 +630,126 @@ class _EmergencyCallScreenState extends State<EmergencyCallScreen> {
   }
 
   String get _formatted {
-    final m = (_seconds ~/ 60).toString().padLeft(2, '0');
-    final s = (_seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
+    final mm = (_seconds ~/ 60).toString().padLeft(2, '0');
+    final ss = (_seconds % 60).toString().padLeft(2, '0');
+    return '$mm:$ss';
   }
 
   @override
   Widget build(BuildContext context) {
-    final responder = widget.state.activeSos?.acknowledgedBy ?? 'Perawat Rina · PSC 119 / Nakes';
+    final responder = widget.state.activeSos?.acknowledgedBy ?? 'Perawat Rina';
     return Scaffold(
-      backgroundColor: MedifirstColors.brandCrimsonDark,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: <Widget>[
-              const SizedBox(height: 24),
-              Text(
-                _formatted,
-                style: const TextStyle(color: Color(0xFFFFDCDC), fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 36),
-              Container(
-                width: 112,
-                height: 112,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.14),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.4), width: 2),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(gradient: MedifirstColors.figmaBackdropGradient),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            child: Column(
+              children: <Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  _formatted,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
                 ),
-                child: Image.asset('assets/medifirst_icon.png', fit: BoxFit.contain),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                responder,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Responden Darurat Medifirst · Radius 1 km',
-                style: TextStyle(color: Color(0xFFFFDCDC), fontSize: 13),
-              ),
-              const Spacer(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: <Widget>[
-                  _callBtn(
-                    icon: _muted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                    label: _muted ? 'Bisu' : 'Mikrofon',
-                    bg: _muted ? Colors.white : Colors.white.withValues(alpha: 0.18),
-                    fg: _muted ? MedifirstColors.brandCrimson : Colors.white,
-                    onTap: () => setState(() => _muted = !_muted),
+                const SizedBox(height: 16),
+                Text(
+                  responder,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
                   ),
-                  _callBtn(
-                    icon: Icons.call_end_rounded,
-                    label: 'Tutup',
-                    bg: MedifirstColors.emergencyRed,
-                    fg: Colors.white,
-                    onTap: () => context.pop(),
+                ),
+                const SizedBox(height: 8),
+                Container(height: 2, width: 250, color: Colors.white),
+                const SizedBox(height: 8),
+                const Text(
+                  'Responden',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w500),
+                ),
+                const Spacer(),
+                Container(
+                  width: 196,
+                  height: 196,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFD1D5DB),
+                    shape: BoxShape.circle,
                   ),
-                  _callBtn(
-                    icon: _speaker ? Icons.volume_up_rounded : Icons.volume_down_rounded,
-                    label: 'Speaker',
-                    bg: _speaker ? Colors.white : Colors.white.withValues(alpha: 0.18),
-                    fg: _speaker ? MedifirstColors.brandCrimson : Colors.white,
-                    onTap: () => setState(() => _speaker = !_speaker),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-            ],
+                  child: const Icon(Icons.person_rounded, size: 128, color: Colors.white),
+                ),
+                const Spacer(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: <Widget>[
+                    _whiteCircleButton(
+                      icon: _speaker ? Icons.volume_up_outlined : Icons.volume_off_outlined,
+                      active: _speaker,
+                      onTap: () => setState(() => _speaker = !_speaker),
+                    ),
+                    _whiteCircleButton(
+                      icon: _videoOn ? Icons.videocam_rounded : Icons.videocam_outlined,
+                      active: _videoOn,
+                      onTap: () => setState(() => _videoOn = !_videoOn),
+                    ),
+                    _whiteCircleButton(
+                      icon: _muted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
+                      active: !_muted,
+                      onTap: () => setState(() => _muted = !_muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _whiteCircleButton(
+                  icon: Icons.call_end_rounded,
+                  size: 68,
+                  iconSize: 34,
+                  onTap: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/sos-pasien');
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _callBtn({
+  Widget _whiteCircleButton({
     required IconData icon,
-    required String label,
-    required Color bg,
-    required Color fg,
     required VoidCallback onTap,
+    bool active = true,
+    double size = 64,
+    double iconSize = 30,
   }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: CircleAvatar(radius: 30, backgroundColor: bg, child: Icon(icon, color: fg, size: 26)),
+    return Material(
+      color: active ? Colors.white : Colors.white.withValues(alpha: 0.65),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(child: MedifirstGradientIcon(icon, size: iconSize)),
         ),
-        const SizedBox(height: 6),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
-      ],
+      ),
     );
   }
 }
 
-/// Figma `Emergency Chat` (177:4791) — Real-time cross-device Patient <-> Responder emergency chat.
+/// Emergency Real-Time Chat strictly matching Figma `emergency_chat.png` (`177:4791`):
+/// Solid Crimson `#9F0608` top bar with white `<` back on left & Phone icon on right (`→ /sos-call`),
+/// pure white chat canvas with Teal user bubbles & Crimson responder bubbles, soft gray composer bar,
+/// and persistent Figma gradient bottom nav bar.
 class EmergencyChatScreen extends StatefulWidget {
   const EmergencyChatScreen({super.key, required this.state});
 
@@ -725,15 +761,15 @@ class EmergencyChatScreen extends StatefulWidget {
 
 class _EmergencyChatScreenState extends State<EmergencyChatScreen> {
   final TextEditingController _ctrl = TextEditingController();
-  List<Map<String, dynamic>> _messages = <Map<String, dynamic>>[];
   Timer? _pollTimer;
-  bool _sending = false;
 
   @override
   void initState() {
     super.initState();
-    _loadChat();
-    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _loadChat());
+    widget.state.refreshSosChat();
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      widget.state.refreshSosChat();
+    });
   }
 
   @override
@@ -743,102 +779,68 @@ class _EmergencyChatScreenState extends State<EmergencyChatScreen> {
     super.dispose();
   }
 
-  Future<void> _loadChat() async {
-    try {
-      final msgs = await widget.state.repository.apiService.fetchSosChat();
-      if (mounted) setState(() => _messages = msgs);
-    } catch (_) {}
-  }
-
-  Future<void> _send([String? quick]) async {
-    final text = (quick ?? _ctrl.text).trim();
-    if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    if (quick == null) _ctrl.clear();
-    try {
-      final msgs = await widget.state.repository.apiService.sendSosChatMessage(
-        sender: widget.state.profile.fullName,
-        role: 'patient',
-        message: text,
-      );
-      if (mounted) setState(() => _messages = msgs);
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: MedifirstColors.bgCanvas,
-      appBar: AppBar(
-        backgroundColor: MedifirstColors.brandCrimson,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Obrolan Darurat SOS (Real-Time)',
-          style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: Column(
-        children: <Widget>[
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: Row(
-              children: <String>[
-                'Saya di dekat lobi / pintu masuk',
-                'Korban masih sadar tapi lemas',
-                'Butuh tandu / oksigen segera',
-              ]
-                  .map(
-                    (q) => Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ActionChip(
-                        label: Text(q, style: const TextStyle(fontSize: 11)),
-                        onPressed: () => _send(q),
-                      ),
-                    ),
-                  )
-                  .toList(),
+    return ListenableBuilder(
+      listenable: widget.state,
+      builder: (context, _) {
+        final msgs = widget.state.sosChatMessages;
+        return MedifirstSubScreenScaffold(
+          title: 'Chat Darurat SOS',
+          scrollable: false,
+          padding: EdgeInsets.zero,
+          activeNavTab: 0,
+          actions: <Widget>[
+            IconButton(
+              tooltip: 'Telepon Responden',
+              icon: const Icon(Icons.call_rounded, color: Colors.white, size: 24),
+              onPressed: () => context.push('/sos-call'),
             ),
+          ],
+          body: Column(
+            children: <Widget>[
+              Expanded(
+                child: msgs.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'Kirim pesan singkat ke responden terdekat (contoh: lokasi ruangan, gejala utama).',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, color: MedifirstColors.textMuted),
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        reverse: true,
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        itemCount: msgs.length,
+                        itemBuilder: (_, idx) {
+                          final m = msgs[msgs.length - 1 - idx];
+                          final isUser = (m['role'] as String?) == 'patient';
+                          return MedifirstChatBubble(
+                            senderName: (m['sender'] as String?) ?? (isUser ? widget.state.profile.fullName : 'Responden'),
+                            message: (m['message'] as String?) ?? '',
+                            timeLabel: (m['time'] as String?) ?? 'Baru saja',
+                            role: isUser ? MedifirstChatSenderRole.user : MedifirstChatSenderRole.responder,
+                          );
+                        },
+                      ),
+              ),
+              MedifirstChatInputBar(
+                controller: _ctrl,
+                hintText: 'Tulis pesan darurat...',
+                onSend: () {
+                  final text = _ctrl.text.trim();
+                  if (text.isEmpty) return;
+                  _ctrl.clear();
+                  widget.state.sendSosChatMessage(text, role: 'patient');
+                },
+              ),
+            ],
           ),
-          Expanded(
-            child: _messages.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Kirim lokasi detail atau kondisi korban ke penolong sekitar.',
-                      style: TextStyle(fontSize: 12.5, color: MedifirstColors.textMuted),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, idx) {
-                      final m = _messages[idx];
-                      final roleStr = (m['role'] as String?) ?? 'medico';
-                      final role = roleStr == 'patient'
-                          ? MedifirstChatSenderRole.user
-                          : (roleStr == 'responder'
-                              ? MedifirstChatSenderRole.responder
-                              : MedifirstChatSenderRole.medico);
-                      return MedifirstChatBubble(
-                        senderName: (m['sender'] as String?) ?? 'Medifirst',
-                        message: (m['message'] as String?) ?? '',
-                        timeLabel: (m['time'] as String?) ?? '',
-                        role: role,
-                      );
-                    },
-                  ),
-          ),
-          MedifirstChatInputBar(
-            controller: _ctrl,
-            hintText: 'Tulis pesan darurat ke penolong...',
-            loading: _sending,
-            onSend: () => _send(),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

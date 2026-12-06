@@ -420,7 +420,7 @@ void main() {
     await tester.pumpWidget(MedifirstApp(state: state, initialLocation: '/login'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Masuk ke Akun Anda'), findsOneWidget);
+    expect(find.text('Login'), findsWidgets);
     await tester.tap(find.byKey(const Key('login_submit_btn')));
     await tester.pumpAndSettle();
 
@@ -521,14 +521,19 @@ void main() {
     await tester.tap(find.byKey(const Key('topic_cpr')));
     await tester.pumpAndSettle();
 
-    // Member plan unlocks quiz (or tap directly when member)
-    await tester.scrollUntilVisible(find.byKey(const Key('topic_quiz_action_btn')), 200);
+    // Member plan unlocks quiz (taps through Figma step-by-step Soal -> Lanjut -> Selesai)
+    await tester.ensureVisible(find.byKey(const Key('topic_quiz_action_btn')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('topic_quiz_action_btn')));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.byKey(const Key('submit_quiz_btn')), 200);
-    await tester.tap(find.byKey(const Key('submit_quiz_btn')));
-    await tester.pumpAndSettle();
+    while (find.byKey(const Key('submit_quiz_btn')).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.byKey(const Key('submit_quiz_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submit_quiz_btn')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Hasil'), findsOneWidget);
     expect(find.textContaining('100%'), findsWidgets);
     state.dispose();
   });

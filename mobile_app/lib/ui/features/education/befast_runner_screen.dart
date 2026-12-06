@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/templates/templates.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'befast_media_controller.dart';
 
@@ -349,75 +350,107 @@ class _BefastRunnerScreenState extends State<BefastRunnerScreen> {
     }
   }
 
+  static const List<String> _stepSubtitles = <String>[
+    'Balance (Keseimbangan)',
+    'Eyes (Mata)',
+    'Face (Wajah)',
+    'Arms (Lengan)',
+    'Speech (Bicara)',
+    'Time (Waktu)',
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tes B.E.F.A.S.T. Kamera AI'),
-        actions: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: TextButton(
-              style: TextButton.styleFrom(
-                backgroundColor: MedifirstColors.emergencyRed,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              onPressed: () async {
-                _media.stopAll();
-                await widget.state.triggerSos(
-                  triggerSource: 'SOS Cepat dari B.E.F.A.S.T.',
-                  notes: 'Pengguna mengaktifkan SOS selama skrining B.E.F.A.S.T.',
-                );
-                if (context.mounted) context.push('/sos-pasien');
-              },
-              child: const Text('SOS', style: TextStyle(fontWeight: FontWeight.w800)),
+    final stepProg = _sessionId == null ? 0.14 : ((_stepIdx + 1) / 6.0);
+    return MedifirstSubScreenScaffold(
+      title: 'BE-FAST',
+      activeNavTab: 1,
+      actions: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: TextButton(
+            style: TextButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: MedifirstColors.brandCrimson,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              minimumSize: Size.zero,
+            ),
+            onPressed: () async {
+              _media.stopAll();
+              await widget.state.triggerSos(
+                triggerSource: 'SOS Cepat dari B.E.F.A.S.T.',
+                notes: 'Pengguna mengaktifkan SOS selama skrining B.E.F.A.S.T.',
+              );
+              if (context.mounted) context.push('/sos-pasien');
+            },
+            child: const Text('SOS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+          ),
+        ),
+      ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'BE-FAST',
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              color: MedifirstColors.brandCrimson,
+              height: 1.1,
             ),
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            // 6-letter Stepper (B E F A S T)
-            Row(
-              children: List<Widget>.generate(_letters.length, (i) {
-                final active = _sessionId != null && i == _stepIdx;
-                final done = _sessionId != null && i < _stepIdx;
-                return Expanded(
-                  child: Container(
-                    height: 32,
-                    margin: EdgeInsets.only(right: i == 5 ? 0 : 5),
-                    decoration: BoxDecoration(
+          const SizedBox(height: 4),
+          Text(
+            _sessionId == null
+                ? 'Skrining Stroke Cepat · 6 Langkah Kamera & Suara AI'
+                : _stepSubtitles[_stepIdx.clamp(0, 5)],
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w600,
+              color: MedifirstColors.brandCrimson,
+            ),
+          ),
+          const SizedBox(height: 10),
+          MedifirstGradientProgressBar(progress: stepProg, height: 6.5),
+          const SizedBox(height: 12),
+
+          // 6-letter Stepper (B E F A S T)
+          Row(
+            children: List<Widget>.generate(_letters.length, (i) {
+              final active = _sessionId != null && i == _stepIdx;
+              final done = _sessionId != null && i < _stepIdx;
+              return Expanded(
+                child: Container(
+                  height: 30,
+                  margin: EdgeInsets.only(right: i == 5 ? 0 : 5),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? MedifirstColors.brandCrimson
+                        : done
+                            ? MedifirstColors.brandSoft
+                            : MedifirstColors.neutralCard,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    done ? '${_letters[i]} ✓' : _letters[i],
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
                       color: active
-                          ? MedifirstColors.brandPrimary
+                          ? Colors.white
                           : done
-                              ? MedifirstColors.safeSoft
-                              : MedifirstColors.borderDefault,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      done ? '${_letters[i]} ✓' : _letters[i],
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: active
-                            ? Colors.white
-                            : done
-                                ? MedifirstColors.safeGreen
-                                : MedifirstColors.textMuted,
-                      ),
+                              ? MedifirstColors.brandPrimary
+                              : MedifirstColors.textMuted,
                     ),
                   ),
-                );
-              }),
-            ),
-            const SizedBox(height: 12),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 12),
 
-            if (_error != null) ClinicalAlertBox(title: 'Koneksi Backend', detail: _error!),
+          if (_error != null) ClinicalAlertBox(title: 'Koneksi Backend', detail: _error!),
 
             if (_sessionId == null) ...<Widget>[
               MedifirstCard(
@@ -541,33 +574,31 @@ class _BefastRunnerScreenState extends State<BefastRunnerScreen> {
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 12),
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 2.5,
-                      children: <Widget>[
-                        ElevatedButton(
-                          key: const Key('onset_15_btn'),
-                          onPressed: _busy ? null : () => _finalizeWithOnset(15),
-                          child: const Text('< 30 menit lalu'),
+                    for (final opt in <({Key? key, String label, int? mins})>[
+                      (key: const Key('onset_15_btn'), label: '< 30 menit lalu (Golden Window)', mins: 15),
+                      (key: null, label: '1 – 2 jam yang lalu', mins: 90),
+                      (key: null, label: '3 – 4 jam yang lalu', mins: 210),
+                      (key: null, label: 'Tidak tahu', mins: null),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            key: opt.key,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: MedifirstColors.neutralInput,
+                              foregroundColor: MedifirstColors.textPrimary,
+                              elevation: 0,
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: _busy ? null : () => _finalizeWithOnset(opt.mins),
+                            child: Text(opt.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                          ),
                         ),
-                        ElevatedButton(
-                          onPressed: _busy ? null : () => _finalizeWithOnset(90),
-                          child: const Text('1 – 2 jam lalu'),
-                        ),
-                        OutlinedButton(
-                          onPressed: _busy ? null : () => _finalizeWithOnset(210),
-                          child: const Text('3 – 4 jam lalu'),
-                        ),
-                        OutlinedButton(
-                          onPressed: _busy ? null : () => _finalizeWithOnset(null),
-                          child: const Text('Tidak diketahui'),
-                        ),
-                      ],
-                    ),
+                      ),
                   ],
                 ),
               ),
@@ -576,7 +607,6 @@ class _BefastRunnerScreenState extends State<BefastRunnerScreen> {
             const SafetyDisclaimerText(),
           ],
         ),
-      ),
     );
   }
 

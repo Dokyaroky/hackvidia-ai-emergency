@@ -121,6 +121,7 @@ class _DehydrationScreenState extends State<DehydrationScreen> {
 
         return MedifirstSubScreenScaffold(
           title: 'Cek Dehidrasi',
+          activeNavTab: 1,
           body: _result != null
               ? _buildResultView(context, _result!)
               : MedifirstTestStepTemplate(

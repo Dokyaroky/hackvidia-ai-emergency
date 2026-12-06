@@ -94,10 +94,14 @@ class GiantSosButton extends StatefulWidget {
     super.key,
     required this.onPressed,
     this.isLoading = false,
+    this.showPulseRings = false,
+    this.showCaption = true,
   });
 
   final VoidCallback onPressed;
   final bool isLoading;
+  final bool showPulseRings;
+  final bool showCaption;
 
   @override
   State<GiantSosButton> createState() => _GiantSosButtonState();
@@ -108,6 +112,47 @@ class _GiantSosButtonState extends State<GiantSosButton> {
 
   @override
   Widget build(BuildContext context) {
+    final coreCircle = Container(
+      width: 214,
+      height: 214,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: MedifirstColors.brandCrimson,
+      ),
+      alignment: Alignment.center,
+      child: widget.isLoading
+          ? const CircularProgressIndicator(color: Colors.white)
+          : const Text(
+              'SOS',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 58,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.5,
+              ),
+            ),
+    );
+
+    final circleWidget = widget.showPulseRings
+        ? Container(
+            width: 266,
+            height: 266,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: MedifirstColors.sosPulseOuter,
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Container(
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: MedifirstColors.sosPulseMid,
+              ),
+              padding: const EdgeInsets.all(12),
+              child: coreCircle,
+            ),
+          )
+        : coreCircle;
+
     return Center(
       child: Column(
         children: <Widget>[
@@ -125,67 +170,21 @@ class _GiantSosButtonState extends State<GiantSosButton> {
             child: AnimatedScale(
               duration: const Duration(milliseconds: 140),
               scale: _holding ? 0.94 : 1.0,
-              child: Container(
-                width: 176,
-                height: 176,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: MedifirstColors.brandCrimson.withValues(alpha: _holding ? 0.22 : 0.12),
-                ),
-                padding: const EdgeInsets.all(14),
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: MedifirstColors.brandCrimson,
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: MedifirstColors.brandCrimson.withValues(alpha: 0.35),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: widget.isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Text(
-                              'SOS',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 40,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.8,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'DARURAT 1 KM',
-                              style: TextStyle(
-                                color: Color(0xFFFFDCDC),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
+              child: circleWidget,
+            ),
+          ),
+          if (widget.showCaption) ...<Widget>[
+            const SizedBox(height: 14),
+            const Text(
+              'Tahan selama 3 detik untuk mengaktifkan SOS',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: MedifirstColors.textMuted,
+                fontWeight: FontWeight.w500,
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Ketuk atau tahan 3 detik untuk mengaktifkan SOS radius 1 km',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: MedifirstColors.textMuted,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          ],
         ],
       ),
     );

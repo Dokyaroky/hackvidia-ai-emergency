@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
 import '../../core/medifirst_tokens.dart';
+import '../../core/templates/templates.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'befast_media_controller.dart';
 
@@ -170,49 +171,64 @@ class _MelanomaAbcdeScreenState extends State<MelanomaAbcdeScreen> {
             .toList() ??
         <Map<String, dynamic>>[];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Deteksi Melanoma ABCDE'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'Ganti Kamera Depan/Belakang',
-            onPressed: _toggleCameraLens,
-            icon: const Icon(Icons.cameraswitch_rounded),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            // Privacy & Computer Vision Header Pill
-            const MedifirstCard(
-              backgroundColor: MedifirstColors.brandSoft,
-              borderColor: MedifirstColors.brandSoftBorder,
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.shield_outlined, color: MedifirstColors.brandPrimary, size: 20),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'OpenCV ABCDE Skin Screening · Citra diproses sementara di RAM (tidak disimpan ke server).',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
+    return MedifirstSubScreenScaffold(
+      title: 'Metode ABCDE',
+      activeNavTab: 1,
+      actions: <Widget>[
+        IconButton(
+          tooltip: 'Ganti Kamera Depan/Belakang',
+          onPressed: _toggleCameraLens,
+          icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white),
+        ),
+      ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Metode ABCDE',
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              color: MedifirstColors.brandCrimson,
+              height: 1.1,
             ),
-            const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Skrining Visual Melanoma & Lesi Kulit (OpenCV AI)',
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: MedifirstColors.brandCrimson),
+          ),
+          const SizedBox(height: 10),
+          const MedifirstGradientDivider(height: 5.5),
+          const SizedBox(height: 14),
 
-            // Live Camera Viewfinder with Circular Lesion Reticle
-            Container(
-              key: const Key('melanoma_camera_viewfinder'),
-              height: 250,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: MedifirstColors.darkSurface,
+          // Privacy & Computer Vision Header Pill
+          const MedifirstCard(
+            backgroundColor: MedifirstColors.brandSoft,
+            borderColor: MedifirstColors.brandSoftBorder,
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.shield_outlined, color: MedifirstColors.brandPrimary, size: 20),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'OpenCV ABCDE Skin Screening · Citra diproses sementara di RAM (tidak disimpan ke server).',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Live Camera Viewfinder with Circular Lesion Reticle & Figma Medical Teal Border
+          Container(
+            key: const Key('melanoma_camera_viewfinder'),
+            height: 250,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: MedifirstColors.darkSurface,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: _cameraReady ? MedifirstColors.brandPrimary : MedifirstColors.borderDefault,
@@ -587,7 +603,6 @@ class _MelanomaAbcdeScreenState extends State<MelanomaAbcdeScreen> {
             const SafetyDisclaimerText(),
           ],
         ),
-      ),
     );
   }
 }

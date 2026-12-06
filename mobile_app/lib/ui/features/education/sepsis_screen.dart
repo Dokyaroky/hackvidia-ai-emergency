@@ -83,6 +83,7 @@ class _SepsisScreenState extends State<SepsisScreen> {
 
         return MedifirstSubScreenScaffold(
           title: 'Metode SEPSIS (qSOFA)',
+          activeNavTab: 1,
           body: _result != null
               ? _buildResultView(context, _result!)
               : MedifirstTestStepTemplate(

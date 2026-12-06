@@ -4,10 +4,10 @@ import '../medifirst_tokens.dart';
 
 enum MedifirstChatSenderRole { medico, responder, user }
 
-/// Reusable Chat Bubble replicating Figma `botBubble` / `nakesBubble` / `userBubble`:
-/// - `medico`: Medifirst mascot avatar on left + deep Crimson (#9F0608) bubble
-/// - `responder`: Nakes badge avatar on left + dark/crimson bubble
-/// - `user`: Teal (#246F8A) bubble aligned right
+/// Reusable Chat Bubble matching Figma `chat_medico.png` (`177:4718`) & `emergency_chat.png` (`177:4791`):
+/// - `medico`: Medifirst mascot avatar on left + solid Crimson `#9F0608` bubble + timestamp aligned bottom-left
+/// - `responder`: Gray silhouette avatar on left + solid Crimson `#9F0608` bubble + timestamp aligned bottom-left
+/// - `user`: Solid Medical Teal `#246F8A` bubble aligned right + circular user avatar on right + timestamp bottom-right
 class MedifirstChatBubble extends StatelessWidget {
   const MedifirstChatBubble({
     super.key,
@@ -31,33 +31,17 @@ class MedifirstChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUser = role == MedifirstChatSenderRole.user;
-    final bubbleColor = isUser
-        ? MedifirstColors.brandPrimary
-        : (role == MedifirstChatSenderRole.medico
-            ? MedifirstColors.brandCrimson
-            : MedifirstColors.darkSurface);
+    final bubbleColor = isUser ? MedifirstColors.brandPrimary : MedifirstColors.brandCrimson;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 18),
       child: Row(
         mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (!isUser) ...<Widget>[
-            Container(
-              width: 36,
-              height: 36,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: MedifirstColors.brandSoft,
-                shape: BoxShape.circle,
-                border: Border.all(color: MedifirstColors.brandSoftBorder),
-              ),
-              child: role == MedifirstChatSenderRole.medico
-                  ? Image.asset('assets/medifirst_icon.png', fit: BoxFit.contain)
-                  : const Icon(Icons.medical_services_rounded, size: 18, color: MedifirstColors.brandCrimson),
-            ),
-            const SizedBox(width: 8),
+            _buildAvatar(isUser: false),
+            const SizedBox(width: 10),
           ],
           Flexible(
             child: Column(
@@ -66,22 +50,18 @@ class MedifirstChatBubble extends StatelessWidget {
                 Text(
                   senderName,
                   style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                     color: MedifirstColors.textMuted,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  constraints: const BoxConstraints(maxWidth: 270),
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                   decoration: BoxDecoration(
                     color: bubbleColor,
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(16),
-                      topRight: const Radius.circular(16),
-                      bottomLeft: Radius.circular(isUser ? 16 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 16),
-                    ),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +70,7 @@ class MedifirstChatBubble extends StatelessWidget {
                         message,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12.8,
+                          fontSize: 13,
                           height: 1.42,
                         ),
                       ),
@@ -144,21 +124,58 @@ class MedifirstChatBubble extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   timeLabel,
-                  style: const TextStyle(fontSize: 10, color: MedifirstColors.textMuted),
+                  style: const TextStyle(fontSize: 10.5, color: MedifirstColors.textMuted),
                 ),
               ],
             ),
           ),
+          if (isUser) ...<Widget>[
+            const SizedBox(width: 10),
+            _buildAvatar(isUser: true),
+          ],
         ],
       ),
     );
   }
+
+  Widget _buildAvatar({required bool isUser}) {
+    if (isUser) {
+      return Container(
+        width: 38,
+        height: 38,
+        decoration: const BoxDecoration(
+          color: MedifirstColors.brandSoft,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.person_rounded, size: 22, color: MedifirstColors.brandPrimary),
+      );
+    }
+    if (role == MedifirstChatSenderRole.medico) {
+      return Container(
+        width: 40,
+        height: 40,
+        padding: const EdgeInsets.all(2),
+        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+        child: Image.asset('assets/medifirst_icon.png', fit: BoxFit.contain),
+      );
+    }
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: const BoxDecoration(
+        color: MedifirstColors.neutralInput,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.person_rounded, size: 24, color: Colors.white),
+    );
+  }
 }
 
-/// Reusable Chat Input Composer bar matching Figma's rounded neutral input field.
+/// Reusable Figma Chat Input Composer Bar (`chat_medico.png` & `emergency_chat.png`):
+/// Soft light-gray `#E5E5E5` rounded input container with subtle send action.
 class MedifirstChatInputBar extends StatelessWidget {
   const MedifirstChatInputBar({
     super.key,
@@ -182,55 +199,57 @@ class MedifirstChatInputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: MedifirstColors.borderDefault)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: TextField(
-              key: inputKey,
-              controller: controller,
-              enabled: enabled && !loading,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) {
-                if (enabled && !loading) onSend();
-              },
-              decoration: InputDecoration(
-                hintText: hintText,
-                filled: true,
-                fillColor: MedifirstColors.neutralCard,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: MedifirstColors.neutralPill,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        padding: const EdgeInsets.only(left: 14, right: 6),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                key: inputKey,
+                controller: controller,
+                enabled: enabled && !loading,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) {
+                  if (enabled && !loading) onSend();
+                },
+                decoration: InputDecoration(
+                  hintText: hintText,
+                  hintStyle: const TextStyle(fontSize: 13, color: MedifirstColors.textMuted),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: enabled ? MedifirstColors.brandCrimson : MedifirstColors.borderStrong,
-            shape: const CircleBorder(),
-            child: InkWell(
-              key: sendKey,
-              customBorder: const CircleBorder(),
-              onTap: (enabled && !loading) ? onSend : null,
-              child: Padding(
-                padding: const EdgeInsets.all(11),
-                child: loading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+            Material(
+              color: enabled ? MedifirstColors.brandCrimson : MedifirstColors.borderStrong,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                key: sendKey,
+                borderRadius: BorderRadius.circular(10),
+                onTap: (enabled && !loading) ? onSend : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(9),
+                  child: loading
+                      ? const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.send_rounded, color: Colors.white, size: 17),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

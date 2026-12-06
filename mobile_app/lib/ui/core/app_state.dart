@@ -56,6 +56,7 @@ class MedifirstAppState extends ChangeNotifier {
   // Real BLE Smartwatch State (ZERO fake numbers when disconnected!)
   SmartwatchConnectionStatus get smartwatchStatus => bleController.status;
   bool get isSmartwatchConnected => bleController.status == SmartwatchConnectionStatus.connected;
+  bool get isNativeAndroidHost => bleController.isNativeAndroidHost;
   String? get smartwatchDeviceName => bleController.deviceName;
   double? get liveSmartwatchHr => bleController.liveHeartRateBpm;
   double? get liveSmartwatchSpo2 => bleController.liveSpo2Pct;
@@ -795,6 +796,40 @@ class MedifirstAppState extends ChangeNotifier {
     } catch (_) {}
     _activeSos = null;
     notifyListeners();
+  }
+
+  List<Map<String, dynamic>> _sosChatMessages = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> get sosChatMessages => List<Map<String, dynamic>>.unmodifiable(_sosChatMessages);
+
+  Future<void> refreshSosChat() async {
+    try {
+      _sosChatMessages = await repository.apiService.fetchSosChat();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> sendSosChatMessage(String text, {String role = 'patient'}) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      _sosChatMessages = await repository.apiService.sendSosChatMessage(
+        sender: _profile.fullName,
+        role: role,
+        message: trimmed,
+      );
+      notifyListeners();
+    } catch (_) {
+      _sosChatMessages = <Map<String, dynamic>>[
+        ..._sosChatMessages,
+        <String, dynamic>{
+          'sender': _profile.fullName,
+          'role': role,
+          'message': trimmed,
+          'time': _nowTimeLabel(),
+        },
+      ];
+      notifyListeners();
+    }
   }
 
   void appendSosTimeline(String entry) {
