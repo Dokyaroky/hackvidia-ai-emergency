@@ -47,64 +47,74 @@ def run(cmd: list[str], cwd: pathlib.Path | None = None) -> None:
         raise RuntimeError(f"Command failed ({res.returncode}): {cmd[0]}")
 
 
-def generate_medifirst_icons() -> None:
-    """Render crisp anti-aliased Medifirst medical shield + cross + ECG pulse launcher icons."""
-    size = 512
-    # RGBA canvas
-    img = np.zeros((size, size, 4), dtype=np.uint8)
+ICON_SOURCE = ROOT / "design" / "medifirst_app_icon.png"
 
-    # Rounded square background (#0369A1 in BGRA)
-    bg_mask = np.zeros((size, size), dtype=np.uint8)
-    r = 112
-    cv2.rectangle(bg_mask, (r, 0), (size - r, size), 255, -1)
-    cv2.rectangle(bg_mask, (0, r), (size, size - r), 255, -1)
-    for cx, cy in [(r, r), (size - r, r), (r, size - r), (size - r, size - r)]:
-        cv2.circle(bg_mask, (cx, cy), r, 255, -1)
 
-    # Subtle vertical gradient (#0284C7 top -> #0369A1 bottom in BGR)
+def _render_icon_canvas(src_bgra: np.ndarray, size: int = 512, maskable: bool = False) -> np.ndarray:
+    """Center the transparent Medifirst mascot cleanly on a soft sky-blue badge so white face, crimson waves, and black eyes all pop."""
+    # Crop tightly to non-transparent pixels so centering is optically balanced
+    alpha = src_bgra[:, :, 3]
+    ys, xs = np.where(alpha > 10)
+    if len(xs) > 0 and len(ys) > 0:
+        crop = src_bgra[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+    else:
+        crop = src_bgra
+
+    # Soft medical sky-blue gradient (#E0F2FE top -> #BAE6FD bottom in BGR) so the white oval face,
+    # deep crimson nurse cap/waves, and black smartwatch eye all have crisp contrast.
+    canvas = np.zeros((size, size, 4), dtype=np.uint8)
     for y in range(size):
         t = y / float(size - 1)
-        b = int(round(199 * (1 - t) + 161 * t))
-        g = int(round(132 * (1 - t) + 105 * t))
-        red = int(round(2 * (1 - t) + 3 * t))
-        img[y, :, 0] = b
-        img[y, :, 1] = g
-        img[y, :, 2] = red
-    img[:, :, 3] = bg_mask
+        b = int(round(254 * (1 - t) + 253 * t))
+        g = int(round(242 * (1 - t) + 230 * t))
+        red = int(round(224 * (1 - t) + 186 * t))
+        canvas[y, :, 0] = b
+        canvas[y, :, 1] = g
+        canvas[y, :, 2] = red
 
-    # Crisp white medical cross
-    cross_w = 104
-    cross_l = 310
-    cx, cy = size // 2, size // 2 - 14
-    cv2.rectangle(
-        img,
-        (cx - cross_w // 2, cy - cross_l // 2),
-        (cx + cross_w // 2, cy + cross_l // 2),
-        (255, 255, 255, 255),
-        -1,
-    )
-    cv2.rectangle(
-        img,
-        (cx - cross_l // 2, cy - cross_w // 2),
-        (cx + cross_l // 2, cy + cross_w // 2),
-        (255, 255, 255, 255),
-        -1,
-    )
+    if maskable:
+        canvas[:, :, 3] = 255
+        target_frac = 0.68  # Safe-zone padding for circular/squircle adaptive icon masks
+    else:
+        bg_mask = np.zeros((size, size), dtype=np.uint8)
+        r = int(round(size * 0.22))
+        cv2.rectangle(bg_mask, (r, 0), (size - r, size), 255, -1)
+        cv2.rectangle(bg_mask, (0, r), (size, size - r), 255, -1)
+        for cx, cy in [(r, r), (size - r, r), (r, size - r), (size - r, size - r)]:
+            cv2.circle(bg_mask, (cx, cy), r, 255, -1)
+        canvas[:, :, 3] = bg_mask
+        target_frac = 0.80
 
-    # Vivid emergency red heartbeat ECG line across cross center (#DC2626 in BGRA)
-    pts = np.array(
-        [
-            [86, cy],
-            [176, cy],
-            [206, cy - 68],
-            [244, cy + 74],
-            [282, cy - 42],
-            [310, cy],
-            [426, cy],
-        ],
-        dtype=np.int32,
-    )
-    cv2.polylines(img, [pts], isClosed=False, color=(38, 38, 220, 255), thickness=22, lineType=cv2.LINE_AA)
+    ch, cw = crop.shape[:2]
+    max_dim = int(round(size * target_frac))
+    scale = min(max_dim / float(cw), max_dim / float(ch))
+    new_w = max(1, int(round(cw * scale)))
+    new_h = max(1, int(round(ch * scale)))
+    interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
+    resized = cv2.resize(crop, (new_w, new_h), interpolation=interp)
+
+    x0 = (size - new_w) // 2
+    y0 = (size - new_h) // 2
+
+    # Alpha-composite resized logo over soft sky-blue canvas
+    fg_alpha = resized[:, :, 3:4].astype(np.float32) / 255.0
+    roi = canvas[y0 : y0 + new_h, x0 : x0 + new_w, :3].astype(np.float32)
+    blended = resized[:, :, :3].astype(np.float32) * fg_alpha + roi * (1.0 - fg_alpha)
+    canvas[y0 : y0 + new_h, x0 : x0 + new_w, :3] = np.clip(np.round(blended), 0, 255).astype(np.uint8)
+    return canvas
+
+
+def generate_medifirst_icons() -> None:
+    """Generate crisp Android launcher icons across all 5 densities from design/medifirst_app_icon.png."""
+    if not ICON_SOURCE.exists():
+        raise FileNotFoundError(f"Missing app icon source: {ICON_SOURCE}")
+    src = cv2.imread(str(ICON_SOURCE), cv2.IMREAD_UNCHANGED)
+    if src is None:
+        raise RuntimeError(f"Failed to decode icon image: {ICON_SOURCE}")
+    if src.shape[2] == 3:
+        src = cv2.cvtColor(src, cv2.COLOR_BGR2BGRA)
+
+    img = _render_icon_canvas(src, size=512, maskable=False)
 
     densities = [
         ("mipmap-mdpi", 48),
@@ -118,7 +128,7 @@ def generate_medifirst_icons() -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         resized = cv2.resize(img, (px, px), interpolation=cv2.INTER_AREA)
         cv2.imwrite(str(out_dir / "ic_launcher.png"), resized)
-    print("Generated Medifirst launcher icons across all 5 densities.", flush=True)
+    print("Generated Medifirst launcher icons from custom logo across all 5 densities.", flush=True)
 
 
 def ensure_keystore() -> None:

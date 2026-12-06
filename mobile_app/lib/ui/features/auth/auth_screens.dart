@@ -34,16 +34,20 @@ class _SplashScreenState extends State<SplashScreen> {
             children: <Widget>[
               const Spacer(),
               Container(
-                width: 84,
-                height: 84,
+                width: 96,
+                height: 96,
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
+                  color: MedifirstColors.brandSoft,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 2),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(color: Color(0x28000000), blurRadius: 16, offset: Offset(0, 6)),
+                  ],
                 ),
-                child: const Icon(
-                  Icons.local_hospital_rounded,
-                  size: 46,
-                  color: MedifirstColors.brandPrimary,
+                child: Image.asset(
+                  'assets/medifirst_icon.png',
+                  fit: BoxFit.contain,
                 ),
               ),
               const SizedBox(height: 18),
@@ -127,13 +131,18 @@ class _LoginScreenState extends State<LoginScreen> {
               Row(
                 children: <Widget>[
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 48,
+                    height: 48,
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: MedifirstColors.brandPrimary,
-                      borderRadius: BorderRadius.circular(12),
+                      color: MedifirstColors.brandSoft,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
                     ),
-                    child: const Icon(Icons.local_hospital_rounded, color: Colors.white),
+                    child: Image.asset(
+                      'assets/medifirst_icon.png',
+                      fit: BoxFit.contain,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
